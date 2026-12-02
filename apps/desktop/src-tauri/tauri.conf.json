@@ -49,7 +49,11 @@
       "icons/icon.ico"
     ],
     "externalBin": ["binaries/privia-backend"],
-    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": "-" },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
+      "entitlements": "entitlements.plist"
+    },
     "windows": { "digestAlgorithm": "sha256" }
   }
 }

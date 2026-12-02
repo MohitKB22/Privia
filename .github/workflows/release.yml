@@ -13,14 +13,20 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build (for example v1.0.0)
-        required: true
+        description: Existing tag to build (for example v1.0.0). Leave empty for a dry run.
+        required: false
+      dry_run:
+        description: Dry run — build and test the installers from the selected branch, publish nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # What to build: the tag, or for a dry run the commit the run was started on.
+  REF: ${{ inputs.dry_run && github.sha || github.event.inputs.tag || github.ref_name }}
 
 jobs:
   version:
@@ -29,8 +35,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG }}
-      - run: python3 scripts/version.py check --tag "$TAG"
+          ref: ${{ env.REF }}
+      - name: Versions match the tag
+        if: ${{ !inputs.dry_run }}
+        run: python3 scripts/version.py check --tag "$TAG"
+      - name: Versions agree (dry run)
+        if: ${{ inputs.dry_run }}
+        run: python3 scripts/version.py check
 
   desktop:
     name: ${{ matrix.label }}
@@ -60,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.REF }}
 
       - uses: actions/setup-python@v7
         with:
@@ -136,6 +147,18 @@ jobs:
         shell: bash
         run: npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
+      - name: Smoke-test the backend inside the finished app (macOS)
+        # Tauri re-signs the backend when it bundles it (hardened runtime plus
+        # entitlements.plist). Test the copy users actually get, not the one
+        # tested above: 1.0.0 passed the earlier check and still failed here.
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app="apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/PRIVIA.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 --entitlements - "$app/Contents/MacOS/privia-backend"
+          python packaging/backend/smoke_test.py "$app/Contents/MacOS/privia-backend"
+
       - name: Collect installers
         shell: bash
         run: python packaging/collect_artifacts.py --label ${{ matrix.label }} --target ${{ matrix.target }}
@@ -150,6 +173,7 @@ jobs:
   publish:
     name: Draft the GitHub Release
     needs: desktop
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     # Add required reviewers to this environment in the repository settings to
     # make publishing a draft need an explicit approval as well.
