@@ -1,6 +1,6 @@
 [package]
 name = "privia"
-version = "1.0.0"
+version = "1.0.1"
 description = "PRIVIA - Your space. Your intelligence."
 authors = ["PRIVIA Contributors"]
 license = "Apache-2.0"

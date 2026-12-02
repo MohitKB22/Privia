@@ -231,6 +231,12 @@ not answer within 45 seconds.
 4. **Settings → Troubleshooting → Copy diagnostics** produces a report without
    file paths, messages or personal data, safe to paste into an issue.
 
+## macOS: "could not start its assistant" with "Failed to load Python shared library"
+
+This is PRIVIA 1.0.0 on a Mac. The hardened runtime blocked the assistant from
+loading the Python library it unpacks at start. Install 1.0.1 or later; drag it
+into Applications and choose **Replace**. Your data is kept.
+
 ## macOS: "PRIVIA is damaged" or "cannot be opened"
 
 The current builds are not notarized by Apple. Open **System Settings → Privacy

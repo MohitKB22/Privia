@@ -43,6 +43,15 @@ To rebuild an existing tag, run the workflow manually (Actions → Release → R
 workflow) and enter the tag. If a release for that tag already exists, the
 workflow replaces its installers and leaves its text and state alone.
 
+**Test-build first (dry run):** Actions → Release → Run workflow, tick
+**Dry run**, leave the tag empty. It builds and tests all installers from the
+chosen branch and publishes nothing; the installers are kept as workflow
+artifacts for 14 days.
+
+Every build starts the backend from inside the finished macOS app and checks
+the app's signature (`codesign --verify --deep --strict`), so a packaging or
+signing problem fails the build instead of reaching users.
+
 **Without a terminal:** on GitHub, open **Releases → Draft a new release**, type
 the new tag (for example `v1.0.1`), target `main`, tick **Set as a pre-release**
 and publish. Creating the tag starts the Release workflow, which attaches the
@@ -61,6 +70,12 @@ secrets and the workflow signs and notarizes automatically:
 | `APPLE_CERTIFICATE_PASSWORD` | the `.p12` password |
 | `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Your Name (TEAMID)` |
 | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Apple ID, app-specific password, team id, for notarization |
+
+The app and its backend are signed with the hardened runtime, which
+notarization requires. `apps/desktop/src-tauri/entitlements.plist` grants the
+backend the single exception it needs: PyInstaller unpacks Python's libraries at
+start, and library validation would refuse them. Keep that file when you add
+signing secrets.
 
 Without them, macOS builds are ad-hoc signed (required for Apple Silicon to run
 them at all) and users approve the first launch in System Settings.
