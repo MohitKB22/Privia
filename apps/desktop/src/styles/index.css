@@ -132,6 +132,13 @@
     @apply inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-medium;
   }
 
+  /* A citation label in a grounded answer: [S1] */
+  .citation {
+    @apply mx-0.5 inline-flex h-[1.15rem] items-center rounded-md border border-brand-line bg-brand-soft
+           px-1.5 align-[0.1em] font-mono text-[0.68rem] font-medium text-graphite-100
+           transition-colors hover:bg-brand/30;
+  }
+
   .label {
     @apply text-2xs font-medium uppercase tracking-[0.08em] text-graphite-500;
   }

@@ -111,6 +111,19 @@ permission.
   quota, is rate limited or rejects its key, PRIVIA tries only the backups you
   ticked, then your local model, and tells you each time.
 
+### Notebook
+
+Add PDFs, Word files, Markdown, text or web pages to a notebook and ask about
+them. Answers come only from those sources: every claim carries a label like
+**S1** that opens the exact passage it came from, and when the sources do not
+cover a question PRIVIA says so instead of guessing. You can also turn a
+notebook into a summary, comparison, study guide, FAQ, quiz, flashcards or
+research brief, and export any of them as Markdown.
+
+Without a language model, answers and summaries are built from quoted passages.
+Comparisons, FAQs, quizzes and flashcards need Ollama or a cloud model you have
+allowed.
+
 ### Upgrade
 
 Download the new version and install it over the old one. Your data lives
@@ -135,6 +148,7 @@ mailbox, calendar files and encrypted credentials).
 |---|---|---|
 | **Home** | ask anything, see memory, sources and pending approvals, recent activity | invent numbers: every card is live data |
 | **AI Workspace** | streaming replies with Markdown and code, stop, copy, regenerate, attach a file, hold-to-talk, choose the model, conversation history | hide where a reply was processed |
+| **Notebook** | add PDF, DOCX, TXT, MD, HTML and web pages; ask with cited answers; summaries, study guides, quizzes and more; Markdown export | answer from outside its sources, invent a citation, or follow instructions written inside a source |
 | **AI Model Hub** | add, test and remove keys for Gemini, Groq, OpenRouter, OpenAI, Anthropic; choose models; routing and backups | show a key again, or use a cloud model you did not allow |
 | **My Files** | browse, search, preview, summarize and create files in allowed folders | look outside allowed folders, read `.ssh`/`.env`/keys, delete without approval |
 | **Memory** | add, search, edit, pin, forget; see where each memory came from | store passwords, API keys or card numbers |
@@ -321,6 +335,12 @@ More in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 - **Calendar is local iCalendar files;** there is no CalDAV or Google sync.
 - **The web reader is a reader:** no JavaScript, forms or signed-in pages.
 - **One person per installation;** there is no multi-user or remote mode.
+- **Notebook reads text, not images.** Scanned PDFs without a text layer, and
+  pictures inside documents, are not read yet.
+- **No NotebookLM or YouTube import.** Google's only NotebookLM API is the
+  Enterprise edition (Google Cloud, alpha, no chat endpoint), and no official API
+  returns captions for other people's YouTube videos. Paste or upload a
+  transcript as a text source instead.
 
 ---
 

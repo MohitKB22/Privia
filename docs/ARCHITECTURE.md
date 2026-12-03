@@ -79,6 +79,7 @@ independently trustworthy.
 | `memory` | Layered memory and recall | storage, embeddings, security |
 | `tool-runtime` | Registry, middleware chain, execution | security, storage, integrations |
 | `agent-core` | The state graph | tool-runtime, llm, memory |
+| `packages/notebook` | Notebook: extraction (PDF, DOCX, text, HTML), chunking, hybrid retrieval, grounded answers with verified citations, documents | storage, security, llm, embeddings, integrations |
 | `services/llm` | Provider interface and implementations, provider registry, routing, fallback chain | shared-types, security |
 | `services/embeddings` | Local and Ollama embedders | shared-types |
 | `services/speech` | VAD, STT, TTS | shared-types |
@@ -191,6 +192,24 @@ produced text, and reports each switch to the agent, which shows it and records
 `model.switched` in the audit log next to `cloud.request`.
 
 ---
+
+## Notebook
+
+```
+add source ── extract (pypdf / stdlib docx / html) ── scan for injection
+           ── chunk (paragraphs, headings, never across pages) ── store
+           ── embed (current embedder) + FTS5 index
+ask ── overview? ── evenly spread passages
+    └─ search ── BM25 + vectors, fused by reciprocal rank ── coverage check
+          └─ too little evidence ── "the sources don't answer that" (no model call)
+    ── label passages S1…Sn, wrap each as untrusted ── router (local / allowed cloud)
+    ── verify: keep only labels that were given, rebuild citations from storage
+```
+
+`NotebookRepository` filters every query on `notebook_id`, so isolation does not
+depend on callers. Without a language model, answers and outlines are built from
+quoted sentences instead of templated text. Notebook chat never reaches
+`ToolRuntime`.
 
 ## Storage
 

@@ -22,6 +22,7 @@ sys.path[:0] = [
         "packages/memory",
         "packages/tool-runtime",
         "packages/agent-core",
+        "packages/notebook",
         "services/llm",
         "services/embeddings",
         "services/speech",

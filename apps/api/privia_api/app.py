@@ -22,6 +22,7 @@ from .routers import (
     integrations,
     memory,
     models,
+    notebooks,
     notes,
     permissions,
     preferences,
@@ -92,6 +93,7 @@ def create_app(
     app.include_router(memory.router)
     app.include_router(models.router)
     app.include_router(notes.router)
+    app.include_router(notebooks.router)
     app.include_router(files.router)
     app.include_router(audit.router)
     app.include_router(approvals.router)

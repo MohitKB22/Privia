@@ -13,6 +13,7 @@ import { ErrorState, Logo, Spinner } from '@/components/primitives';
 import { Home } from '@/screens/Home';
 import { Workspace } from '@/screens/Workspace';
 import { ModelHub } from '@/screens/ModelHub';
+import { NotebookScreen } from '@/screens/Notebook';
 import { Activity } from '@/screens/Activity';
 import { Files } from '@/screens/Files';
 import { Notes } from '@/screens/Notes';
@@ -66,6 +67,7 @@ class ScreenBoundary extends Component<
 const SCREENS: Record<Screen, () => JSX.Element> = {
   home: Home,
   workspace: Workspace,
+  notebook: NotebookScreen,
   models: ModelHub,
   files: Files,
   memory: Memory,

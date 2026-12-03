@@ -58,6 +58,9 @@ const ACTION_TEXT: Record<string, string> = {
   'settings.changed': 'Changed a setting',
   'cloud.request': 'Sent a request to a cloud model',
   'model.switched': 'Switched to another model after a failure',
+  'notebook.source_added': 'Added a source to a notebook',
+  'notebook.source_removed': 'Removed a notebook source',
+  'notebook.deleted': 'Deleted a notebook',
   'security.injection_detected': 'Ignored instructions found in content',
   'security.policy_violation': 'Blocked an action outside your permissions',
 };
@@ -79,6 +82,7 @@ const KIND_BY_FAMILY: Record<string, ActivityKind> = {
   settings: 'settings',
   cloud: 'shield',
   model: 'settings',
+  notebook: 'note',
   run: 'chat',
 };
 

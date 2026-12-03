@@ -41,11 +41,22 @@ Everything lives in one SQLite file:
 | `permissions` | What you granted | Revoke everything |
 | `audit_events` | The activity log | Delete audit log |
 | `settings` | Your preferences | — |
+| `notebooks`, `notebook_sources`, `notebook_chunks`, `notebook_messages`, `notebook_artifacts` | Notebook sources (their extracted text, never the original file), questions, answers and generated documents | Delete the notebook, or Delete notebooks in the Privacy Center |
 
 **Not stored:** passwords, API keys, or tokens. Those live in the OS keychain or
 an encrypted file, and are excluded from exports by design.
 
 ---
+
+### Notebook sources
+
+When you add a file, PRIVIA extracts its text and keeps only that text, split
+into passages, in the database. The file itself is not copied. A web page is
+fetched once, when you add it, through the same address guard as the web reader
+(no private or local network addresses), and only after you allow
+`browser:read`. Notebook questions are answered by your local model unless you
+have allowed a cloud model, in which case the question and the matching
+passages go to that provider. Exports include notebooks.
 
 ## Cloud processing
 

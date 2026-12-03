@@ -269,6 +269,30 @@ passes the same credential checks as a new memory.
 - `GET /api/v1/audit/stream` — live SSE feed.
 - `DELETE /api/v1/audit` — clearing the log is itself the first new entry.
 
+## Notebooks
+
+Answers come only from a notebook's own sources. Every query is scoped to the
+notebook in the path; another notebook's ids return `404`.
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/v1/notebooks` | Notebooks, plus the document types and which need a model |
+| `POST` | `/api/v1/notebooks` | `{"title": "Thesis"}` |
+| `GET` | `/api/v1/notebooks/{id}` | The notebook, its sources, chat and documents |
+| `PATCH` / `DELETE` | `/api/v1/notebooks/{id}` | Rename, or delete with everything in it |
+| `POST` | `/api/v1/notebooks/{id}/sources/upload` | Multipart `file` (PDF, DOCX, TXT, MD, HTML; content decides the type), optional `title`. `409` if the same text is already there. |
+| `POST` | `/api/v1/notebooks/{id}/sources` | `{"kind": "text", "title", "text"}`, `{"kind": "url", "url"}` (needs `browser:read`) or `{"kind": "path", "path"}` (needs `files:read` and an allowed folder) |
+| `GET` / `DELETE` | `/api/v1/notebooks/{id}/sources/{sid}` | A source with its passages, or remove it |
+| `POST` | `/api/v1/notebooks/{id}/ask` | `{"question"}` → `message` with `content`, `citations` (label, source, page, heading, excerpt), `grounded`, `processing_location`, `model_used`, plus `dropped_citations` |
+| `POST` | `/api/v1/notebooks/{id}/ask/stream` | The same as server-sent events: `status`, `token` (the model's draft), then `done` with the verified answer, which replaces the draft |
+| `DELETE` | `/api/v1/notebooks/{id}/messages` | Clear the chat |
+| `POST` | `/api/v1/notebooks/{id}/documents` | `{"kind": "summary" \| "compare" \| "study_guide" \| "faq" \| "quiz" \| "flashcards" \| "brief", "source_ids": []}`. `503` when a kind needs a model and none is available; `502` if the model's draft could not be tied to the sources. |
+| `GET` / `DELETE` | `/api/v1/notebooks/{id}/documents/{did}` | A document, or delete it |
+| `GET` | `/api/v1/notebooks/{id}/documents/{did}/markdown` | The document as Markdown with its sources listed |
+
+`grounded: false` means the sources did not support an answer; the content then
+says so and there are no citations.
+
 ## Privacy
 
 - `GET /api/v1/privacy` — full posture.
@@ -276,8 +300,8 @@ passes the same credential checks as a new memory.
   and key is a `400`.
 - `GET /api/v1/privacy/export` — everything stored about you, as JSON.
   Credentials are excluded by design.
-- `POST /api/v1/privacy/purge?conversations=&memories=&audit_log=` — each
-  category is opt-in, so nothing goes by accident.
+- `POST /api/v1/privacy/purge?conversations=&memories=&notebooks=&audit_log=` —
+  each category is opt-in, so nothing goes by accident.
 
 ## Integrations and secrets
 

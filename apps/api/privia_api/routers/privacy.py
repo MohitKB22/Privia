@@ -127,6 +127,7 @@ async def export(container: ContainerDep, request_id: RequestIdDep) -> dict[str,
         ],
         "memories": [m.model_dump(mode="json") for m in repositories.memories.list(limit=10_000)],
         "notes": [n.model_dump(mode="json") for n in repositories.notes.list(limit=10_000)],
+        "notebooks": repositories.notebooks.export(),
         "drafts": [d.model_dump(mode="json") for d in repositories.drafts.list(limit=10_000)],
         "runs": repositories.runs.recent(limit=1000),
         "audit": [e.model_dump(mode="json") for e in repositories.audit.query(limit=10_000)],
@@ -150,9 +151,11 @@ async def export(container: ContainerDep, request_id: RequestIdDep) -> dict[str,
 async def purge(
     container: ContainerDep,
     request_id: RequestIdDep,
-    conversations: bool = Query(default=True),
+    # Every category is opt-in: a request that names none deletes nothing.
+    conversations: bool = Query(default=False),
     memories: bool = Query(default=False),
     audit_log: bool = Query(default=False),
+    notebooks: bool = Query(default=False),
     keep_pinned: bool = Query(default=True),
 ) -> dict[str, Any]:
     """Erase local data. Each category is opt-in so nothing goes by accident."""
@@ -163,6 +166,8 @@ async def purge(
         removed["sessions"] = repositories.sessions.delete_all()
     if memories:
         removed["memories"] = await container.memory.forget_all(keep_pinned=keep_pinned)
+    if notebooks:
+        removed["notebooks"] = repositories.notebooks.purge()
     if audit_log:
         removed["audit_events"] = repositories.audit.delete_all()
     container.audit.record(AuditAction.DATA_PURGED, request_id=request_id, detail=removed)

@@ -54,6 +54,10 @@ class GenerationOptions:
     seed: int | None = None
     #: When set, the provider is asked to emit JSON matching this schema.
     json_schema: dict[str, Any] | None = None
+    #: Context window to request from a local runtime that does not size it
+    #: itself (Ollama defaults to a few thousand tokens and silently drops the
+    #: start of a longer prompt). Cloud providers ignore it.
+    context_tokens: int | None = None
 
 
 class LLMProvider(abc.ABC):

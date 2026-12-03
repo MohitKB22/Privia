@@ -64,6 +64,7 @@ class OllamaProvider(LLMProvider):
                 "num_predict": options.max_tokens,
                 **({"stop": list(options.stop)} if options.stop else {}),
                 **({"seed": options.seed} if options.seed is not None else {}),
+                **({"num_ctx": options.context_tokens} if options.context_tokens else {}),
             },
         }
         if options.json_schema is not None:

@@ -375,3 +375,95 @@ export interface PendingApproval {
   expires_at: string;
   confirmation: ConfirmationRequest;
 }
+
+// --- Notebook -------------------------------------------------------------------
+
+export interface Notebook {
+  id: string;
+  title: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+  source_count: number;
+}
+
+export interface NotebookSource {
+  id: string;
+  notebook_id: string;
+  kind: 'file' | 'url' | 'text' | 'path';
+  title: string;
+  origin: string;
+  media_type: string;
+  characters: number;
+  pages: number | null;
+  chunk_count: number;
+  sha256: string;
+  injection_score: number;
+  injection_flags: string[];
+  created_at: string;
+}
+
+export interface NotebookPassage {
+  id: string;
+  source_id: string;
+  ordinal: number;
+  text: string;
+  heading: string;
+  page: number | null;
+}
+
+/** Built by PRIVIA from a stored passage, never from model text. */
+export interface Citation {
+  label: string;
+  source_id: string;
+  source_title: string;
+  chunk_id: string;
+  page: number | null;
+  heading: string;
+  excerpt: string;
+}
+
+export interface NotebookMessage {
+  id: string;
+  notebook_id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations: Citation[];
+  grounded: boolean;
+  processing_location: string;
+  model_used: string | null;
+  created_at: string;
+}
+
+export interface NotebookDocument {
+  id: string;
+  notebook_id: string;
+  kind: string;
+  title: string;
+  content: string;
+  citations: Citation[];
+  source_ids: string[];
+  processing_location: string;
+  model_used: string | null;
+  created_at: string;
+}
+
+export interface DocumentType {
+  kind: string;
+  title: string;
+  works_offline: boolean;
+  min_sources: number;
+}
+
+export interface NotebookDetail {
+  notebook: Notebook;
+  sources: NotebookSource[];
+  messages: NotebookMessage[];
+  documents: NotebookDocument[];
+}
+
+export type NotebookStreamEvent =
+  | { type: 'status'; phase: string; message: string }
+  | { type: 'token'; text: string }
+  | { type: 'done'; message: NotebookMessage; dropped_citations: number }
+  | { type: 'error'; code: string; message: string };

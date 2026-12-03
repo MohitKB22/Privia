@@ -1130,3 +1130,7 @@ class Repositories:
         self.integrations = IntegrationRepository(db)
         self.audit = AuditRepository(db)
         self.settings = SettingsRepository(db)
+        # Imported here: the notebook module builds on helpers defined above.
+        from .notebooks import NotebookRepository
+
+        self.notebooks = NotebookRepository(db)

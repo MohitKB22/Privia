@@ -76,6 +76,25 @@ describe('api client', () => {
   });
 });
 
+describe('purge', () => {
+  it('names every category, so a button deletes only what its label says', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(new Response(JSON.stringify({ deleted: {} }), { status: 200 })),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    await api.purge({ memories: true });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://localhost');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      conversations: 'false',
+      memories: 'true',
+      notebooks: 'false',
+      audit_log: 'false',
+    });
+  });
+});
+
 describe('connection and streaming', () => {
   it('sends the per-launch token from the desktop shell on every request', async () => {
     const { resetConnection } = await import('./connection');

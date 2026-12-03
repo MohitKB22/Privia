@@ -81,7 +81,13 @@ def test_trigger_bodies_survive_statement_splitting(database: Database) -> None:
     triggers = database.fetch_all(
         "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"
     )
-    assert {t["name"] for t in triggers} == {"notes_ai", "notes_ad", "notes_au"}
+    assert {t["name"] for t in triggers} == {
+        "notes_ai",
+        "notes_ad",
+        "notes_au",
+        "notebook_chunks_ai",
+        "notebook_chunks_ad",
+    }
 
 
 def test_foreign_keys_are_enforced(database: Database) -> None:

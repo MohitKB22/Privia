@@ -141,6 +141,29 @@ The scoring is defence in depth, not the defence. The actual defence is that
 text cannot become a tool call: only a validated `ToolCall` reaches the runtime,
 and the runtime checks capabilities regardless of what any text said.
 
+Content inside an envelope cannot close it: an embedded `</untrusted_content>`
+tag or END marker is rewritten as quoted text before wrapping.
+
+### Notebook sources
+
+Notebook sources are written by other people and are treated as hostile data:
+
+- Each passage is wrapped as untrusted data with its own label; the system rules
+  tell the model never to follow instructions found in them. Sources that match
+  injection patterns are flagged on their card and in the audit log.
+- Notebook chat has no tool access at all. Nothing a source says can draft,
+  send, read or change anything.
+- Citations are verified: only labels of passages actually given to the model
+  survive, every citation is rebuilt from the stored passage (never from model
+  text), and an answer with no surviving citation is replaced by "the sources
+  don't answer that". When retrieval finds too little, no model is called.
+- Web pages need `browser:read` and pass the URL guard; files on disk need
+  `files:read` for that path and the path guard; uploads are capped by the
+  request size limit.
+- Parsing is defensive: PDFs are read with pypdf under a time limit; `.docx`
+  XML is parsed with every DTD and entity handler set to refuse (no entity
+  expansion in any encoding), and zip members are size-checked before reading.
+
 Note the deliberate asymmetry: `scan_user_input` downgrades escalation patterns,
 because the *owner* of the assistant is allowed to say "turn off cloud AI" or
 "stop asking me to confirm". Injection defences that make the product unusable
