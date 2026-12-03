@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from llm_fakes import Fake, FakeRegistry
+
 from privia_agent.orchestrator import Agent
 from privia_embeddings.local import LocalHashEmbedder
 from privia_llm.providers.heuristic import HeuristicProvider
@@ -13,7 +15,6 @@ from privia_security.audit import InMemoryAuditSink
 from privia_shared.enums import ProcessingLocation, RunStatus, Scope
 from privia_shared.errors import ProviderQuotaExhaustedError
 from privia_tools.context import ToolContext
-from tests.llm_fakes import Fake, FakeRegistry
 
 
 def build_agent(runtime, repositories, settings, permissions, *, fallback: list[str]) -> Agent:

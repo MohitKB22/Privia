@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 import pytest
+from llm_fakes import Fake, FakeRegistry
 
 from privia_llm.base import ChatMessage, GenerationOptions, LLMProvider
 from privia_llm.chain import ProviderChain
@@ -38,7 +39,6 @@ from privia_shared.errors import (
     ProviderQuotaExhaustedError,
     ProviderRateLimitedError,
 )
-from tests.llm_fakes import Fake, FakeRegistry
 
 KEY = "testkey-testkey-testkey"
 MESSAGES = [ChatMessage("user", "hello")]
