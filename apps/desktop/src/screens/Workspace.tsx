@@ -15,6 +15,7 @@ import type {
   ChatMessage,
   ConfirmationRequest,
   FileEntry,
+  ModelHubState,
   ModelsResponse,
   PermissionPrompt as Prompt,
   Session,
@@ -197,6 +198,10 @@ export function Workspace() {
             break;
           case 'status':
             update(replyId, { activity: event.message });
+            if (event.phase === 'model') {
+              // A cloud model failed mid-reply and PRIVIA moved on. Say so plainly.
+              pushToast({ kind: 'warning', title: 'Model switched', detail: event.message });
+            }
             break;
           case 'tool':
             update(replyId, { activity: `Using ${titleCase(event.tool)}` });
@@ -595,6 +600,7 @@ function ModelPicker({
   const status = statusStore.useStore((state) => state.status);
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState<ModelsResponse | null>(null);
+  const [hub, setHub] = useState<ModelHubState | null>(null);
   const [switching, setSwitching] = useState<string | null>(null);
 
   useEffect(() => {
@@ -603,22 +609,32 @@ function ModelPicker({
       .models()
       .then(setModels)
       .catch(() => setModels(null));
+    api
+      .modelHub()
+      .then(setHub)
+      .catch(() => setHub(null));
   }, [open]);
 
   const local = status?.models.local;
   const cloud = status?.models.cloud;
+  const routing = status?.models.routing;
+  // The cloud model answers when it was asked for explicitly, or when the
+  // routing mode says so and cloud is allowed.
+  const usingCloud =
+    cloudAvailable && Boolean(cloud) && (prefer === 'cloud' || routing?.mode === 'selected');
   const label =
-    prefer === 'cloud' && cloud
+    usingCloud && cloud
       ? `${cloud.provider} · ${cloud.model}`
       : local?.available
         ? local.model
         : 'Offline planner';
 
-  const choose = async (model: string) => {
-    setSwitching(model);
+  const switchTo = async (provider: string, model: string, next: Prefer) => {
+    const id = `${provider}:${model}`;
+    setSwitching(id);
     try {
-      await api.setLocalModel(model);
-      onPrefer('local');
+      await api.setActiveModel(provider, model);
+      onPrefer(next);
       await refreshStatus();
       setOpen(false);
     } catch (caught) {
@@ -632,6 +648,8 @@ function ModelPicker({
     }
   };
 
+  const configured = hub?.providers.filter((p) => p.configured && p.model) ?? [];
+
   return (
     <div className="relative">
       <button
@@ -641,11 +659,11 @@ function ModelPicker({
         aria-expanded={open}
         className="flex h-7 items-center gap-2 rounded-lg px-2 text-xs text-graphite-200 hover:bg-graphite-850"
       >
-        <Dot tone={prefer === 'cloud' ? 'warn' : local?.available ? 'ok' : 'warn'} />
+        <Dot tone={usingCloud ? 'warn' : local?.available ? 'ok' : 'warn'} />
         <span className="max-w-[14rem] truncate font-medium">{label}</span>
-        <Chip tone={prefer === 'cloud' ? 'caution' : 'neutral'}>
-          <Icon name={prefer === 'cloud' ? 'cloud' : 'lock'} className="h-3 w-3" />
-          {prefer === 'cloud' ? 'Cloud' : 'Local'}
+        <Chip tone={usingCloud ? 'caution' : 'neutral'}>
+          <Icon name={usingCloud ? 'cloud' : 'lock'} className="h-3 w-3" />
+          {usingCloud ? 'Cloud' : 'Local'}
         </Chip>
         <Icon name="chevronDown" className="h-3.5 w-3.5 text-graphite-500" />
       </button>
@@ -682,8 +700,7 @@ function ModelPicker({
             ) : (
               models.installed.map((name) => {
                 const current =
-                  prefer === 'local' &&
-                  (name === local?.model || name === `${local?.model}:latest`);
+                  !usingCloud && (name === local?.model || name === `${local?.model}:latest`);
                 return (
                   <button
                     key={name}
@@ -691,12 +708,14 @@ function ModelPicker({
                     role="option"
                     aria-selected={current}
                     disabled={switching !== null}
-                    onClick={() => (current ? onPrefer('local') : void choose(name))}
+                    onClick={() =>
+                      current ? onPrefer('local') : void switchTo('ollama', name, 'local')
+                    }
                     className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-graphite-200 hover:bg-graphite-750"
                   >
                     <Icon name="cpu" className="h-3.5 w-3.5 text-graphite-500" />
                     <span className="flex-1 truncate font-mono text-xs">{name}</span>
-                    {switching === name ? (
+                    {switching === `ollama:${name}` ? (
                       <Spinner className="h-3.5 w-3.5" />
                     ) : current ? (
                       <Icon name="check" className="h-3.5 w-3.5 text-brand" />
@@ -707,38 +726,72 @@ function ModelPicker({
             )}
             <div className="my-1 border-t border-graphite-700" />
             <p className="label px-2.5 pb-1 pt-1.5">Cloud</p>
-            {cloudAvailable && cloud ? (
-              <button
-                type="button"
-                role="option"
-                aria-selected={prefer === 'cloud'}
-                onClick={() => {
-                  onPrefer('cloud');
-                  setOpen(false);
-                }}
-                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-graphite-200 hover:bg-graphite-750"
-              >
-                <Icon name="cloud" className="h-3.5 w-3.5 text-caution" />
-                <span className="flex-1 truncate text-xs">
-                  {cloud.provider} · {cloud.model}
-                </span>
-                {prefer === 'cloud' ? (
-                  <Icon name="check" className="h-3.5 w-3.5 text-brand" />
-                ) : null}
-              </button>
-            ) : (
+            {!hub ? (
+              <div className="px-2.5 py-2">
+                <Spinner />
+              </div>
+            ) : configured.length === 0 ? (
               <p className="px-2.5 pb-2 text-xs text-graphite-500">
-                Off. Messages never leave this computer. You can opt in from the{' '}
+                No cloud model is set up. Messages never leave this computer.{' '}
                 <button
                   type="button"
                   className="text-graphite-300 underline"
-                  onClick={() => navigate('privacy')}
+                  onClick={() => navigate('models')}
                 >
-                  Privacy Center
+                  Open AI Model Hub
                 </button>
-                .
               </p>
+            ) : (
+              <>
+                {configured.map((provider) => {
+                  const current = usingCloud && provider.selected;
+                  const id = `${provider.id}:${provider.model}`;
+                  return (
+                    <button
+                      key={provider.id}
+                      type="button"
+                      role="option"
+                      aria-selected={current}
+                      disabled={switching !== null || !cloudAvailable}
+                      onClick={() => void switchTo(provider.id, provider.model, 'cloud')}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-graphite-200 hover:bg-graphite-750 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Icon name="cloud" className="h-3.5 w-3.5 text-caution" />
+                      <span className="flex-1 truncate text-xs">
+                        {provider.label} · <span className="font-mono">{provider.model}</span>
+                      </span>
+                      {switching === id ? (
+                        <Spinner className="h-3.5 w-3.5" />
+                      ) : current ? (
+                        <Icon name="check" className="h-3.5 w-3.5 text-brand" />
+                      ) : null}
+                    </button>
+                  );
+                })}
+                {!cloudAvailable ? (
+                  <p className="px-2.5 pb-2 pt-1 text-xs text-graphite-500">
+                    Cloud processing is off, so these are not used. Turn it on in the{' '}
+                    <button
+                      type="button"
+                      className="text-graphite-300 underline"
+                      onClick={() => navigate('privacy')}
+                    >
+                      Privacy Center
+                    </button>
+                    .
+                  </p>
+                ) : null}
+              </>
             )}
+            <div className="my-1 border-t border-graphite-700" />
+            <button
+              type="button"
+              onClick={() => navigate('models')}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-graphite-400 hover:bg-graphite-750 hover:text-graphite-200"
+            >
+              <Icon name="settings" className="h-3.5 w-3.5" />
+              Manage models and routing
+            </button>
           </div>
         </>
       ) : null}

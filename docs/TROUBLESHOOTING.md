@@ -73,6 +73,36 @@ This is a capability difference, not a fault. Every tool still works.
 
 ---
 
+## Cloud models (AI Model Hub)
+
+**I saved a key but replies still say "Local".** That is by design. A key alone
+sends nothing. Cloud also needs the switch in **Privacy Center → Processing** and
+the `cloud:inference` permission. In **Local first** mode a running local model
+still answers; choose **Use the cloud model** in AI Model Hub, or pick the cloud
+model from the AI Workspace model menu, to send every request there.
+
+**"rejected the API key".** The provider refused the key (HTTP 401/403, or
+Gemini's "API key not valid"). Paste the whole key again in AI Model Hub; check
+it has not been revoked in the provider's console. PRIVIA never retries this.
+
+**"is rate limiting requests".** A per-minute limit. PRIVIA waits the delay the
+provider asks for (up to 8 seconds) and tries once more, then moves to a backup
+you ticked, or to your local model.
+
+**"the quota for this key is used up".** A daily allowance or credits are gone
+(Gemini per-day limits, Groq tokens-per-day, OpenRouter's `free-models-per-day`,
+OpenAI `insufficient_quota`). It resets on the provider's schedule. Tick a
+backup in AI Model Hub if you want PRIVIA to try another provider meanwhile.
+
+**"does not offer the model".** The model was renamed or retired. Press
+**Test key**: PRIVIA lists what your key can use and picks a model it offers.
+
+**Free tiers are not unlimited.** PRIVIA shows the figures a provider reports
+(Groq's rate-limit headers, OpenRouter's key endpoint) after a test or a call. It
+never estimates them.
+
+---
+
 ## "PRIVIA needs your permission"
 
 Two independent things are required, and this catches almost everyone:

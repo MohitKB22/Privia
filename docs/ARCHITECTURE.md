@@ -79,7 +79,7 @@ independently trustworthy.
 | `memory` | Layered memory and recall | storage, embeddings, security |
 | `tool-runtime` | Registry, middleware chain, execution | security, storage, integrations |
 | `agent-core` | The state graph | tool-runtime, llm, memory |
-| `services/llm` | Provider interface and implementations | shared-types |
+| `services/llm` | Provider interface and implementations, provider registry, routing, fallback chain | shared-types, security |
 | `services/embeddings` | Local and Ollama embedders | shared-types |
 | `services/speech` | VAD, STT, TTS | shared-types |
 | `services/integrations` | Provider adapters | security, storage |
@@ -165,6 +165,33 @@ reaches the runtime.
 
 ---
 
+## Model routing
+
+```
+LLMRouter.route()
+  ├─ prefer=cloud?           ── needs cloud switch + cloud:inference, else CloudDisabledError
+  ├─ mode "selected" + cloud allowed ── ProviderChain[cloud, ticked backups…, local]
+  ├─ local model healthy?    ── local (always, in "local_first")
+  ├─ cloud allowed + healthy ── ProviderChain[cloud, ticked backups…]
+  └─ otherwise               ── offline planner (degraded, never fails)
+```
+
+`ProviderRegistry` (services/llm/privia_llm/registry.py) is the only code that
+reads a provider key: SecretStore first (`llm.<id>.api_key`), then the
+environment. Model choices and the routing policy live in the `settings` table.
+Gemini, Groq and OpenRouter share `OpenAICompatibleProvider`; Anthropic keeps its
+own adapter. Every HTTP failure becomes `ProviderAuthError`,
+`ProviderRateLimitedError` (with the provider's retry delay),
+`ProviderQuotaExhaustedError` or `LLMUnavailableError`. All are subclasses of
+`LLMUnavailableError`, so code written before the hub still degrades correctly.
+
+`ProviderChain` holds only stages the user allowed. It retries a short rate
+limit once, moves on for anything else, never switches a stream that already
+produced text, and reports each switch to the agent, which shows it and records
+`model.switched` in the audit log next to `cloud.request`.
+
+---
+
 ## Storage
 
 SQLite in WAL mode with foreign keys enforced, accessed through SQLAlchemy Core
@@ -190,8 +217,11 @@ high-risk tools confirm.
 and wire it in `registry.build_providers`. Nothing upstream changes.
 
 **A new model backend.** Implement `LLMProvider` (`generate`, `stream`,
-`structured_output`, `health_check`) and add it to `build_local_provider` or
-`build_cloud_provider`.
+`structured_output`, `health_check`). For a local runtime, add it to
+`build_local_provider`. For a cloud API, subclass `OpenAICompatibleProvider` if
+the service speaks `/chat/completions` (usually only `_is_chat_model` differs),
+then add a `ProviderDescriptor` to `registry.PROVIDERS` with an honest privacy
+note and limits note. AI Model Hub picks it up from there.
 
 **A new allowlisted command.** Add a `CommandRule`. Prefer denying flags over
 allowing programs, and set `always_confirm` for anything that changes state.

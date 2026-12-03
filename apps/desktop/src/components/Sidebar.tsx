@@ -17,6 +17,7 @@ const GROUPS: { screen: Screen; icon: IconName }[][] = [
     { screen: 'email', icon: 'mail' },
   ],
   [
+    { screen: 'models', icon: 'cpu' },
     { screen: 'integrations', icon: 'plug' },
     { screen: 'activity', icon: 'activity' },
     { screen: 'privacy', icon: 'shield' },

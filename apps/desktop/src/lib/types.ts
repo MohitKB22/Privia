@@ -84,6 +84,64 @@ export interface ModelInfo {
   location: string;
   detail: string;
   latency_ms: number | null;
+  /** Limits the provider itself reported. Never estimated by PRIVIA. */
+  quota?: Record<string, unknown> | null;
+}
+
+export type RoutingMode = 'local_first' | 'selected';
+
+export interface RoutingPolicy {
+  mode: RoutingMode;
+  cloud_provider: string | null;
+  fallback: string[];
+}
+
+/** A cloud provider as AI Model Hub sees it. Never carries a key. */
+export interface CloudProvider {
+  id: string;
+  label: string;
+  location: 'cloud';
+  default_model: string;
+  env_var: string;
+  key_url: string;
+  docs_url: string;
+  privacy_note: string;
+  limits_note: string;
+  warning: string;
+  tags: string[];
+  configured: boolean;
+  key_source: 'secret_store' | 'environment' | null;
+  model: string;
+  selected: boolean;
+  fallback: boolean;
+}
+
+export interface ModelHubState {
+  local: {
+    id: 'ollama';
+    label: string;
+    location: 'local';
+    provider: string;
+    model: string;
+    ollama_url: string;
+  };
+  providers: CloudProvider[];
+  routing: RoutingPolicy;
+  cloud_enabled: boolean;
+  cloud_permission: boolean;
+  data_leaving_device: boolean;
+}
+
+export interface ProviderModel {
+  id: string;
+  free?: boolean;
+  context_window?: number;
+}
+
+export interface ProviderTest {
+  provider: CloudProvider;
+  health: ModelInfo;
+  models: ProviderModel[];
 }
 
 export interface IntegrationInfo {
@@ -106,6 +164,7 @@ export interface StatusResponse {
   models: {
     local: ModelInfo;
     cloud: ModelInfo | null;
+    routing?: RoutingPolicy;
     embeddings: { model: string; dimensions: number; local: boolean };
   };
   speech: { stt: IntegrationInfo; tts: IntegrationInfo };

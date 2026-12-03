@@ -91,7 +91,25 @@ templates instead of generated.
 
 **Free hosting is not free compute.** PRIVIA itself is free. A local model runs
 on your own processor and memory, so speed depends on your computer. If you
-choose a cloud provider, you pay that provider with your own API key.
+choose a cloud provider, you use your own API key under that provider's terms.
+Free tiers (Gemini, Groq, OpenRouter's `:free` models) have per-minute and
+per-day limits; PRIVIA reports them when the provider does and never assumes
+they are unlimited.
+
+### Cloud models (optional)
+
+Open **AI Model Hub** to add a key for Google Gemini, Groq, OpenRouter, OpenAI or
+Anthropic. Each provider card says where your messages would go before you save
+anything. A saved key changes nothing on its own: cloud answers only after you
+turn on cloud processing in the Privacy Center and allow the `cloud:inference`
+permission.
+
+- **Local first** (default): your local model answers whenever it runs; the
+  cloud model is used only when it does not.
+- **Use the cloud model:** the cloud model you chose answers every request.
+- **Backups** are off until you tick them. When the cloud model runs out of
+  quota, is rate limited or rejects its key, PRIVIA tries only the backups you
+  ticked, then your local model, and tells you each time.
 
 ### Upgrade
 
@@ -117,6 +135,7 @@ mailbox, calendar files and encrypted credentials).
 |---|---|---|
 | **Home** | ask anything, see memory, sources and pending approvals, recent activity | invent numbers: every card is live data |
 | **AI Workspace** | streaming replies with Markdown and code, stop, copy, regenerate, attach a file, hold-to-talk, choose the model, conversation history | hide where a reply was processed |
+| **AI Model Hub** | add, test and remove keys for Gemini, Groq, OpenRouter, OpenAI, Anthropic; choose models; routing and backups | show a key again, or use a cloud model you did not allow |
 | **My Files** | browse, search, preview, summarize and create files in allowed folders | look outside allowed folders, read `.ssh`/`.env`/keys, delete without approval |
 | **Memory** | add, search, edit, pin, forget; see where each memory came from | store passwords, API keys or card numbers |
 | **Notes** | write, tag, pin, search (full text), summarize locally | leave your computer |
@@ -134,9 +153,11 @@ mailbox, calendar files and encrypted credentials).
 computer. PRIVIA makes an outbound connection on its own only when you ask it to
 read a web page.
 
-**Cloud is opt-in twice.** It needs a configured provider *and* the
-`cloud:inference` permission. When it is on, the top bar says so, and every reply
-is labelled with where it was processed.
+**Cloud is opt-in twice.** It needs a provider with a key *and* the
+`cloud:inference` permission. When it is on, the top bar says so, every reply is
+labelled with where it was processed, and every cloud request and model switch is
+recorded in Activity (which provider and why, never the content). PRIVIA never
+moves your data to a cloud provider you did not choose.
 
 **No telemetry, no update checks.** There is no analytics code in the project.
 
@@ -186,7 +207,8 @@ PRIVIA.app / PRIVIA.exe  (Tauri 2 shell, Rust)
        Tool runtime ── schema → permission → confirmation → timeout → audit
        Providers ─ files · notes · calendar · email · web reader · terminal
        Storage ── SQLite + migrations (~/.privia)
-       Models ─── Ollama (local) · OpenAI / Anthropic (optional) · offline planner
+       Models ─── Ollama (local) · Gemini / Groq / OpenRouter / OpenAI / Anthropic
+                  (optional, via AI Model Hub) · offline planner
 ```
 
 ```
@@ -249,7 +271,8 @@ desktop app needs none of this.
 | `LOCAL_LLM_MODEL` | `llama3.1:8b` | Default Ollama model; the app can switch at runtime. |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | |
 | `CLOUD_PROCESSING_ENABLED` | `false` | Also needs a provider, a key, and the permission. |
-| `CLOUD_LLM_PROVIDER` | *(empty)* | `openai` or `anthropic`; store the key under Integrations. |
+| `CLOUD_LLM_PROVIDER` | *(empty)* | `gemini`, `groq`, `openrouter`, `openai` or `anthropic`. The app sets this in AI Model Hub. |
+| `GEMINI_API_KEY` … `ANTHROPIC_API_KEY` | *(empty)* | Headless fallback only. AI Model Hub stores keys in the keychain or the encrypted local store. |
 | `PRIVIA_HOST` | `127.0.0.1` | Binding elsewhere requires `PRIVIA_API_TOKEN`. |
 | `EMAIL_PROVIDER` | `local` | `local` transmits nothing; `smtp` uses your own account. |
 

@@ -48,8 +48,9 @@ Every failure uses one envelope. Stack traces never appear.
 | 413 | `PAYLOAD_TOO_LARGE` |
 | 422 | `VALIDATION_ERROR`, `TOOL_INVALID_ARGUMENTS` |
 | 428 | `CONFIRMATION_REQUIRED` |
-| 429 | `RATE_LIMITED` |
+| 429 | `RATE_LIMITED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_QUOTA_EXHAUSTED` |
 | 500 | `INTERNAL_ERROR` |
+| 502 | `PROVIDER_AUTH` (a cloud provider rejected the key), `LLM_INVALID_OUTPUT` |
 | 503 | `LLM_UNAVAILABLE`, `STT_UNAVAILABLE`, `TTS_UNAVAILABLE`, `INTEGRATION_UNAVAILABLE` |
 | 504 | `TOOL_TIMEOUT` |
 
@@ -154,7 +155,7 @@ Same body as `/chat`. Server-sent events, one JSON object per `data:` line:
 | `type` | Meaning |
 |---|---|
 | `start` | `session_id`, `request_id` |
-| `status` | the phase now running (`classify`, `plan`, `respond`) |
+| `status` | the phase now running (`classify`, `plan`, `respond`); `phase: "model"` means a cloud model failed and the run moved to a backup you allowed or to the local model, with a `message` saying which and why |
 | `tool` | a tool is about to run, with the model's justification |
 | `token` | a piece of the reply as the model produces it |
 | `confirmation` | the run paused for approval; carries the full preview |
@@ -205,6 +206,29 @@ Scopes: `files:read|write|delete`, `notes:read|write`,
 |---|---|---|
 | `GET` | `/api/v1/models` | Local provider, active model and health, installed Ollama models, cloud status |
 | `PUT` | `/api/v1/models/local` | `{"model": "llama3.2:3b"}`. Must be installed in Ollama. Persisted across restarts. |
+
+### AI Model Hub
+
+Cloud providers: `gemini`, `groq`, `openrouter`, `openai`, `anthropic`. No
+endpoint returns a key. Saving a key, choosing a model or a routing mode never
+turns cloud processing on; that still takes `POST /api/v1/privacy` and the
+`cloud:inference` permission.
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/v1/models/providers` | Every provider (privacy note, limits, `configured`, `key_source`, `model`), the routing policy, cloud switch and permission state. Contacts no provider. |
+| `PUT` | `/api/v1/models/providers/{id}/key` | `{"api_key": "…"}`. Stored in the keychain or encrypted store; the first key saved becomes the cloud model. Malformed keys are refused without being echoed. |
+| `DELETE` | `/api/v1/models/providers/{id}/key` | Remove a stored key. Keys from `.env` must be removed there. |
+| `POST` | `/api/v1/models/providers/{id}/test` | Lists the provider's models with the key (no conversation is sent). Returns `health` (with any `quota` figures the provider reported) and `models`. If the chosen model is not offered, picks the default, a free model, or the first one, and says so. |
+| `GET` | `/api/v1/models/providers/{id}/models` | Models this key can use. |
+| `PUT` | `/api/v1/models/providers/{id}/model` | `{"model": "gemini-2.5-pro"}` |
+| `PUT` | `/api/v1/models/active` | The Workspace switcher. `{"provider": "ollama", "model": "llama3.1:8b"}` sets the local model and `local_first`; a cloud provider sets it as the cloud model and `selected`. |
+| `PUT` | `/api/v1/models/routing` | Any of `{"mode": "local_first" \| "selected", "cloud_provider": "groq", "fallback": ["groq", "openrouter"]}`. `fallback` is the ordered list of backups and is empty unless you set it. |
+
+Cloud failures are normalised: a rejected key is `PROVIDER_AUTH` and is never
+retried; a short rate limit is retried once after the delay the provider asked
+for (at most 8 s); a used-up daily quota is `PROVIDER_QUOTA_EXHAUSTED`. Each
+then moves to the next backup you ticked, then the local model.
 
 ## Approvals
 

@@ -72,12 +72,20 @@ class Settings(BaseSettings):
 
     # --- Cloud AI (opt-in) ---------------------------------------------------
     cloud_processing_enabled: bool = False
-    cloud_llm_provider: Literal["", "openai", "anthropic"] = ""
+    cloud_llm_provider: Literal["", "openai", "anthropic", "gemini", "groq", "openrouter"] = ""
     cloud_llm_model: str = ""
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"
     anthropic_api_key: str = ""
     anthropic_base_url: str = "https://api.anthropic.com"
+    # Keys set here are a fallback for headless setups. AI Model Hub stores keys
+    # in the OS keychain (or the encrypted local store) instead.
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     google_client_id: str = ""
     google_client_secret: str = ""
     azure_openai_endpoint: str = ""
@@ -225,11 +233,10 @@ class Settings(BaseSettings):
 
     @property
     def cloud_api_key(self) -> str:
-        if self.cloud_llm_provider == "openai":
-            return self.openai_api_key
-        if self.cloud_llm_provider == "anthropic":
-            return self.anthropic_api_key
-        return ""
+        """The environment key for ``cloud_llm_provider`` ("" when unset)."""
+        if not self.cloud_llm_provider:
+            return ""
+        return str(getattr(self, f"{self.cloud_llm_provider}_api_key", "") or "")
 
     def cloud_ready(self) -> bool:
         return bool(
@@ -345,6 +352,9 @@ class Settings(BaseSettings):
         secret_fields = {
             "openai_api_key",
             "anthropic_api_key",
+            "gemini_api_key",
+            "groq_api_key",
+            "openrouter_api_key",
             "google_client_secret",
             "azure_openai_api_key",
             "smtp_password",

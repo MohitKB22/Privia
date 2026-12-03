@@ -13,6 +13,7 @@ const SECTIONS = [
   'Notes',
   'Planner',
   'Email',
+  'AI Model Hub',
   'Integrations',
   'Activity',
   'Privacy Center',

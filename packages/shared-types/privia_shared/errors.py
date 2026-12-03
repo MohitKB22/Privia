@@ -198,6 +198,35 @@ class LLMUnavailableError(PriviaError):
     default_message = "No language model is currently available."
 
 
+class ProviderAuthError(LLMUnavailableError):
+    """The provider rejected the API key. Retrying cannot help."""
+
+    code = ErrorCode.PROVIDER_AUTH
+    http_status = 502
+    default_message = "The model provider rejected the API key."
+
+
+class ProviderRateLimitedError(LLMUnavailableError):
+    """Too many requests right now; a later request may succeed."""
+
+    code = ErrorCode.PROVIDER_RATE_LIMITED
+    http_status = 429
+    default_message = "The model provider is rate limiting requests. Try again shortly."
+
+    @property
+    def retry_after(self) -> float | None:
+        value = self.details.get("retry_after_seconds")
+        return float(value) if isinstance(value, (int, float)) else None
+
+
+class ProviderQuotaExhaustedError(LLMUnavailableError):
+    """A daily or billing quota is used up; retrying today will not help."""
+
+    code = ErrorCode.PROVIDER_QUOTA_EXHAUSTED
+    http_status = 429
+    default_message = "The model provider's quota for this key is used up."
+
+
 class LLMInvalidOutputError(PriviaError):
     code = ErrorCode.LLM_INVALID_OUTPUT
     http_status = 502

@@ -40,7 +40,7 @@ async def state(container: ContainerDep) -> PrivacyState:
     return PrivacyState(
         local_processing=True,
         cloud_processing=bool(settings.cloud_processing_enabled),
-        cloud_provider=settings.cloud_llm_provider or None,
+        cloud_provider=container.router.registry.cloud_provider_id or None,
         cloud_consent_given=bool(overrides.get("cloud_consent", False)),
         current_llm=local,
         current_embedding_model=container.embedder.model,
@@ -48,7 +48,7 @@ async def state(container: ContainerDep) -> PrivacyState:
         tts_available=tts.status.value == "ready",
         telemetry_enabled=settings.telemetry_enabled,
         memory_enabled=settings.memory_enabled,
-        data_leaving_device=bool(settings.cloud_processing_enabled and settings.cloud_ready()),
+        data_leaving_device=container.router.data_leaves_device(),
         data_retention_days=overrides.get("data_retention_days"),
         allowed_directories=tuple(str(p) for p in container.providers.path_guard.roots),
         terminal_roots=tuple(str(p) for p in container.providers.command_guard.workspace_roots),
@@ -75,12 +75,15 @@ async def update(
     settings = container.settings
 
     if body.cloud_processing is not None:
-        if body.cloud_processing and not settings.cloud_llm_provider:
+        registry = container.router.registry
+        if body.cloud_processing and not registry.cloud_provider_id:
             raise BadRequestError(
-                "No cloud provider is configured. Set CLOUD_LLM_PROVIDER and an API key first."
+                "No cloud model is selected. Add a key and choose a model in AI Model Hub first."
             )
-        if body.cloud_processing and not settings.cloud_api_key:
-            raise BadRequestError(f"No API key is configured for {settings.cloud_llm_provider}.")
+        if body.cloud_processing and not registry.has_key(registry.cloud_provider_id):
+            raise BadRequestError(
+                f"No API key is saved for {registry.cloud_provider_id}. Add one in AI Model Hub."
+            )
         container.repositories.settings.set("cloud_processing_enabled", body.cloud_processing)
         object.__setattr__(settings, "cloud_processing_enabled", body.cloud_processing)
         changed["cloud_processing_enabled"] = body.cloud_processing

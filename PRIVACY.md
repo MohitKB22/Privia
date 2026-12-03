@@ -20,6 +20,7 @@ every byte it keeps.
 | Email | Local mailbox at `~/.privia/mail` | No, until you configure SMTP |
 | Web pages | Fetched only when you ask | The request itself |
 | Cloud model | Disabled | Only when you enable it |
+| AI Model Hub "Test key" | Only when you press it | Your API key, to list the provider's models. No conversation |
 
 The only outbound connection PRIVIA makes on its own initiative is fetching a
 web page you asked it to read.
@@ -50,10 +51,16 @@ an encrypted file, and are excluded from exports by design.
 
 Off by default. Turning it on requires three separate things:
 
-1. A provider and API key in your configuration.
+1. A provider with an API key, added in **AI Model Hub** (or, for headless
+   setups, in your configuration). Saving a key sends nothing.
 2. `CLOUD_PROCESSING_ENABLED=true`, or the toggle in the Privacy Center, which
    shows exactly what would be sent before you confirm.
 3. The `cloud:inference` capability.
+
+While cloud processing is off, PRIVIA does not contact any cloud provider at
+all, not even to check a key. The **Test key** button in AI Model Hub is the one
+exception, and only when you press it: it lists the provider's models with your
+key and sends no conversation.
 
 When it is on:
 
@@ -61,10 +68,30 @@ When it is on:
   you asked about.
 - **Not sent:** your files themselves, your credentials, your audit log, your
   memories unless relevant to the message.
-- The status bar reads "Cloud enabled" and every reply is labelled with where it
-  was processed.
+- **Where it goes:** only to the cloud model you chose. If you ticked backups in
+  AI Model Hub, the same request may go to them, in your order, when the chosen
+  model runs out of quota, is rate limited, rejects its key or fails. With no
+  backups ticked (the default), a failing cloud model falls back to your local
+  model. PRIVIA never picks a cloud provider for you.
+- The status bar reads "Cloud enabled", every reply is labelled with where it
+  was processed, and Activity records each cloud request and each model switch
+  (provider, model and reason; never the content).
 
 Turning it off takes one click and takes effect immediately.
+
+### What each provider does with your data
+
+PRIVIA shows this on each provider's card before you save a key. In short:
+
+| Provider | Notes |
+|---|---|
+| Google Gemini | On the free tier Google uses prompts and responses to improve its products, and human reviewers may read them. Google asks people not to send sensitive, confidential or personal information on the free tier. |
+| Groq | Handled under Groq's data policy. Free tier with per-minute and per-day limits. |
+| OpenRouter | Forwards to the company that runs the model you pick; both policies apply, and some free models log prompts. |
+| OpenAI, Anthropic | Handled under each company's API data policy. Paid. |
+
+Provider policies change. Read the provider's own terms before sending anything
+private.
 
 ---
 

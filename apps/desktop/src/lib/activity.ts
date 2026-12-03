@@ -56,6 +56,8 @@ const ACTION_TEXT: Record<string, string> = {
   'data.exported': 'Exported your data',
   'data.purged': 'Deleted local history',
   'settings.changed': 'Changed a setting',
+  'cloud.request': 'Sent a request to a cloud model',
+  'model.switched': 'Switched to another model after a failure',
   'security.injection_detected': 'Ignored instructions found in content',
   'security.policy_violation': 'Blocked an action outside your permissions',
 };
@@ -75,6 +77,8 @@ const KIND_BY_FAMILY: Record<string, ActivityKind> = {
   confirmation: 'shield',
   security: 'shield',
   settings: 'settings',
+  cloud: 'shield',
+  model: 'settings',
   run: 'chat',
 };
 

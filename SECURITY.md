@@ -155,6 +155,13 @@ for its owner are not security, they are theatre.
 - All logging and audit output passes through a redactor that catches both
   sensitive key names and credential-shaped values at any nesting depth.
 - Only a fixed set of credential keys can be written through the API.
+- Model-provider keys (AI Model Hub) go in through one write-only endpoint and
+  are read only by the provider registry, which builds the HTTP client. No API
+  response, status payload, export or audit entry contains a key; tests assert
+  this, including that the key never appears in plain text anywhere under the
+  data directory.
+- A provider's error body is never shown or logged: failures are mapped to
+  "rejected key", "rate limited", "quota used up" or "unavailable".
 
 ### API
 

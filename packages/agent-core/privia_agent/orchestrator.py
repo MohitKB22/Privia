@@ -147,7 +147,21 @@ class Agent:
             # crash mid-run still leaves an inspectable record.
             self.repositories.runs.save(run)
 
-            route = await self.router.route(session_id=ctx.session_id, prefer=prefer)
+            def on_switch(event: dict[str, Any]) -> None:
+                # A cloud model failed and the request moved to a backup the
+                # user allowed, or back to the device. Say so, and keep a record.
+                notify({"type": "status", "phase": "model", "message": event["message"]})
+                ctx.audit.record(
+                    AuditAction.MODEL_SWITCHED,
+                    session_id=ctx.session_id,
+                    run_id=run.id,
+                    request_id=request_id,
+                    detail={k: event[k] for k in ("from", "to", "reason", "to_location")},
+                )
+
+            route = await self.router.route(
+                session_id=ctx.session_id, prefer=prefer, listener=on_switch
+            )
             provider = route.provider
             run = run.model_copy(
                 update={
@@ -158,6 +172,19 @@ class Agent:
             ctx.processing_location = route.location
             if route.degraded:
                 context["no_model"] = True
+            if route.location is ProcessingLocation.CLOUD:
+                # Metadata only: which provider and why. Never the content.
+                ctx.audit.record(
+                    AuditAction.CLOUD_REQUEST,
+                    session_id=ctx.session_id,
+                    run_id=run.id,
+                    request_id=request_id,
+                    detail={
+                        "provider": provider.name,
+                        "model": provider.model,
+                        "reason": route.reason,
+                    },
+                )
 
             # -- CLASSIFY ---------------------------------------------------
             notify({"type": "status", "phase": "classify", "message": "Understanding the request"})
@@ -265,6 +292,9 @@ class Agent:
 
             run = run.model_copy(
                 update={
+                    # The provider may have changed mid-run (a cloud quota ran
+                    # out and a backup answered), so record who actually did.
+                    "model_used": f"{provider.name}:{provider.model}",
                     "verification": verification,
                     "response_text": response,
                     "status": RunStatus.COMPLETED,

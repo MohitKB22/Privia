@@ -14,7 +14,15 @@ from .base import (
     extract_json,
     validate_against_schema,
 )
-from .providers.cloud import AnthropicProvider, OpenAIProvider
+from .chain import ProviderChain
+from .providers.cloud import (
+    AnthropicProvider,
+    GeminiProvider,
+    GroqProvider,
+    OpenAICompatibleProvider,
+    OpenAIProvider,
+    OpenRouterProvider,
+)
 from .providers.heuristic import (
     TASK_CLASSIFY,
     TASK_MARKER,
@@ -24,6 +32,7 @@ from .providers.heuristic import (
     compose_response,
 )
 from .providers.ollama import OllamaProvider
+from .registry import PROVIDERS, ProviderDescriptor, ProviderRegistry
 from .router import LLMRouter, RouteDecision, build_cloud_provider, build_local_provider
 from .rules import (
     INTENT_RULES,
@@ -38,6 +47,7 @@ from .rules import (
 
 __all__ = [
     "INTENT_RULES",
+    "PROVIDERS",
     "TASK_CLASSIFY",
     "TASK_MARKER",
     "TASK_PLAN",
@@ -45,13 +55,20 @@ __all__ = [
     "TOOL_INTENTS",
     "AnthropicProvider",
     "ChatMessage",
+    "GeminiProvider",
     "GenerationOptions",
     "GenerationResult",
+    "GroqProvider",
     "HeuristicProvider",
     "LLMProvider",
     "LLMRouter",
     "OllamaProvider",
+    "OpenAICompatibleProvider",
     "OpenAIProvider",
+    "OpenRouterProvider",
+    "ProviderChain",
+    "ProviderDescriptor",
+    "ProviderRegistry",
     "RouteDecision",
     "build_cloud_provider",
     "build_local_provider",

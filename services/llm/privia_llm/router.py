@@ -5,10 +5,17 @@ mean data leaves the machine?*
 
 Rules, in order:
 
-1. Local first, always. If a local model is healthy, it is used.
-2. Cloud is used only when the user enabled it **and** granted
-   ``cloud:inference``. Configuration alone is never enough.
-3. If neither is available, the deterministic offline planner runs. PRIVIA
+1. Cloud is used only when the user enabled it **and** granted
+   ``cloud:inference``. Configuration alone is never enough, and neither is a
+   saved API key.
+2. In ``local_first`` mode (the default) a healthy local model always answers.
+   The selected cloud model is used only when the local model is unavailable.
+3. In ``selected`` mode the cloud model chosen in AI Model Hub answers every
+   request while rule 1 holds; when it does not, the request stays local.
+4. When a cloud model fails (quota, rate limit, rejected key, outage), PRIVIA
+   moves only to backups the user ticked in AI Model Hub, then to the local
+   model. It never picks another cloud provider by itself.
+5. If nothing else can answer, the deterministic offline planner runs. PRIVIA
    degrades; it does not fail.
 """
 
@@ -26,9 +33,10 @@ from privia_shared.errors import CloudDisabledError
 from privia_shared.permissions import PolicyRequest
 
 from .base import LLMProvider
-from .providers.cloud import AnthropicProvider, OpenAIProvider
+from .chain import Listener, ProviderChain
 from .providers.heuristic import HeuristicProvider
 from .providers.ollama import OllamaProvider
+from .registry import ProviderRegistry
 
 #: How long a health probe result is trusted before being re-checked.
 HEALTH_TTL_SECONDS = 30.0
@@ -53,11 +61,15 @@ class LLMRouter:
         local: LLMProvider | None = None,
         cloud: LLMProvider | None = None,
         fallback: LLMProvider | None = None,
+        registry: ProviderRegistry | None = None,
     ) -> None:
         self.settings = settings
         self.permissions = permissions
         self.local = local if local is not None else build_local_provider(settings)
-        self.cloud = cloud if cloud is not None else build_cloud_provider(settings)
+        self.registry = registry if registry is not None else ProviderRegistry(settings)
+        #: A cloud provider passed in directly (tests, embedding) wins over the
+        #: registry's selection.
+        self._pinned_cloud = cloud
         self.fallback = fallback or HeuristicProvider()
         self._local_health: tuple[float, ModelInfo] | None = None
         self._cloud_health: tuple[float, ModelInfo] | None = None
@@ -73,13 +85,38 @@ class LLMRouter:
         self._local_health = (now, info)
         return info
 
+    @property
+    def cloud(self) -> LLMProvider | None:
+        """The cloud provider PRIVIA would use now, if any. Never contacted here."""
+        if self._pinned_cloud is not None:
+            return self._pinned_cloud
+        return self.registry.active_cloud()
+
     async def cloud_health(self, *, force: bool = False) -> ModelInfo | None:
-        if self.cloud is None:
+        cloud = self.cloud
+        if cloud is None:
             return None
+        if not self.settings.cloud_processing_enabled and not force:
+            # While cloud processing is off PRIVIA does not contact the provider
+            # at all, not even to check the key. AI Model Hub's Test button
+            # does that on request.
+            return ModelInfo(
+                provider=cloud.name,
+                model=cloud.model,
+                available=False,
+                location="cloud",
+                detail="Cloud processing is off.",
+            )
         now = time.monotonic()
-        if not force and self._cloud_health and now - self._cloud_health[0] < HEALTH_TTL_SECONDS:
-            return self._cloud_health[1]
-        info = await self.cloud.health_check()
+        cached = self._cloud_health
+        if (
+            not force
+            and cached
+            and now - cached[0] < HEALTH_TTL_SECONDS
+            and (cached[1].provider, cached[1].model) == (cloud.name, cloud.model)
+        ):
+            return cached[1]
+        info = await cloud.health_check()
         self._cloud_health = (now, info)
         return info
 
@@ -110,12 +147,19 @@ class LLMRouter:
         session_id: str,
         prefer: ProcessingLocation | None = None,
         cloud_enabled_override: bool | None = None,
+        listener: Listener | None = None,
     ) -> RouteDecision:
+        """Pick the provider for one request.
+
+        ``listener`` receives an event whenever a cloud provider fails and the
+        request moves to a backup or to the local model.
+        """
         cloud_enabled = (
             self.settings.cloud_processing_enabled
             if cloud_enabled_override is None
             else cloud_enabled_override
         )
+        cloud = self.cloud
 
         if prefer is ProcessingLocation.CLOUD:
             decision = self._cloud_permission(session_id)
@@ -128,28 +172,45 @@ class LLMRouter:
                     "Sending this to a cloud provider needs your permission first.",
                     details={"scope": Scope.CLOUD_INFERENCE.value, "decision": str(decision)},
                 )
-            if self.cloud is None:
-                raise CloudDisabledError("No cloud provider is configured.")
+            if cloud is None:
+                raise CloudDisabledError(
+                    "No cloud model is selected. Choose one in AI Model Hub first."
+                )
             health = await self.cloud_health()
             if health is None or not health.available:
                 raise CloudDisabledError(
                     health.detail if health else "The cloud provider is not reachable."
                 )
-            return RouteDecision(self.cloud, ProcessingLocation.CLOUD, "You asked for cloud.")
+            return RouteDecision(
+                self._cloud_chain(cloud, listener),
+                ProcessingLocation.CLOUD,
+                "You asked for cloud.",
+            )
+
+        cloud_allowed = (
+            cloud_enabled
+            and cloud is not None
+            and self._cloud_permission(session_id) is PermissionDecision.ALLOW
+        )
+
+        # In "selected" mode the chosen cloud model answers, but only while cloud
+        # is allowed; otherwise the request quietly stays on the device.
+        if self.registry.mode == "selected" and cloud_allowed and cloud is not None:
+            return RouteDecision(
+                self._cloud_chain(cloud, listener),
+                ProcessingLocation.CLOUD,
+                f"You chose {_label(cloud)} for every request in AI Model Hub.",
+            )
 
         local_health = await self.local_health()
         if local_health.available:
             return RouteDecision(self.local, ProcessingLocation.LOCAL, "Local model is available.")
 
-        if (
-            cloud_enabled
-            and self.cloud is not None
-            and self._cloud_permission(session_id) is PermissionDecision.ALLOW
-        ):
+        if cloud_allowed and cloud is not None:
             cloud_health = await self.cloud_health()
             if cloud_health and cloud_health.available:
                 return RouteDecision(
-                    self.cloud,
+                    self._cloud_chain(cloud, listener, include_local=False),
                     ProcessingLocation.CLOUD,
                     "The local model is unavailable and you allowed cloud processing.",
                 )
@@ -160,6 +221,17 @@ class LLMRouter:
             local_health.detail or "No language model is available; using the offline planner.",
             degraded=True,
         )
+
+    def _cloud_chain(
+        self, primary: LLMProvider, listener: Listener | None, *, include_local: bool = True
+    ) -> ProviderChain:
+        """The selected cloud model, the user's ticked backups, then local."""
+        stages: list[LLMProvider] = [primary]
+        if self._pinned_cloud is None:
+            stages.extend(self.registry.fallback_providers(exclude=primary.name))
+        if include_local:
+            stages.append(self.local)
+        return ProviderChain(stages, listener=listener)
 
     def _cloud_permission(self, session_id: str) -> PermissionDecision:
         result = self.permissions.evaluate(
@@ -176,9 +248,10 @@ class LLMRouter:
     # -- lifecycle ------------------------------------------------------------
 
     async def close(self) -> None:
-        for provider in (self.local, self.cloud, self.fallback):
+        for provider in (self.local, self._pinned_cloud, self.fallback):
             if provider is not None:
                 await provider.close()
+        await self.registry.close()
 
     async def describe(self) -> dict[str, object]:
         local = await self.local_health()
@@ -188,7 +261,12 @@ class LLMRouter:
             "cloud": cloud.model_dump(mode="json") if cloud else None,
             "fallback": "offline rule engine (always available)",
             "cloud_enabled": self.settings.cloud_processing_enabled,
+            "routing": self.registry.policy(),
         }
+
+    def data_leaves_device(self) -> bool:
+        """Whether a request could reach a cloud provider right now."""
+        return bool(self.settings.cloud_processing_enabled and self.cloud is not None)
 
 
 def build_local_provider(settings: Settings) -> LLMProvider:
@@ -202,18 +280,16 @@ def build_local_provider(settings: Settings) -> LLMProvider:
 
 
 def build_cloud_provider(settings: Settings) -> LLMProvider | None:
-    if settings.cloud_llm_provider == "openai":
-        return OpenAIProvider(
-            settings.cloud_llm_model or "gpt-4o-mini",
-            settings.openai_api_key,
-            settings.openai_base_url,
-            timeout_seconds=settings.llm_timeout_seconds,
-        )
-    if settings.cloud_llm_provider == "anthropic":
-        return AnthropicProvider(
-            settings.cloud_llm_model or "claude-sonnet-4-20250514",
-            settings.anthropic_api_key,
-            settings.anthropic_base_url,
-            timeout_seconds=settings.llm_timeout_seconds,
-        )
-    return None
+    """The cloud provider configured in the environment, if any.
+
+    Kept for scripts and backwards compatibility. The app itself uses
+    :class:`~privia_llm.registry.ProviderRegistry`, which also reads keys
+    saved in AI Model Hub.
+    """
+    if not settings.cloud_llm_provider:
+        return None
+    return ProviderRegistry(settings).provider(settings.cloud_llm_provider)
+
+
+def _label(provider: LLMProvider) -> str:
+    return str(getattr(provider, "label", provider.name))
