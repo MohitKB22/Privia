@@ -231,6 +231,9 @@ class ModelInfo(PriviaModel):
     location: str = "local"
     detail: str = ""
     latency_ms: int | None = None
+    #: Quota or rate-limit figures the provider itself reported, when it does.
+    #: Never estimated by PRIVIA.
+    quota: dict[str, Any] | None = None
 
 
 class PrivacyState(PriviaModel):

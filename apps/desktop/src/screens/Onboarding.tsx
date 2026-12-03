@@ -427,8 +427,8 @@ function Provider() {
               <span>
                 <span className="block text-sm text-graphite-300">Cloud: not configured</span>
                 <span className="mt-0.5 block text-sm text-graphite-500">
-                  To use OpenAI or Anthropic later, set the provider in your configuration and store
-                  the API key under Integrations. Basic use never needs it.
+                  To use Gemini, Groq, OpenRouter, OpenAI or Anthropic later, add a key in AI Model
+                  Hub. Basic use never needs it.
                 </span>
               </span>
             </div>

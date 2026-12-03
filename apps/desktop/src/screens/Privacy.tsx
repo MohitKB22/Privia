@@ -121,7 +121,7 @@ export function Privacy() {
               description={
                 data.cloud_provider
                   ? `Send requests to ${data.cloud_provider} when you ask for it or when no local model is available.`
-                  : 'No cloud provider is configured. Set CLOUD_LLM_PROVIDER in your configuration and store the API key under Integrations.'
+                  : 'No cloud model is set up. Add an API key and choose a model in AI Model Hub first.'
               }
               onChange={(next) => {
                 if (next) setConfirmCloud(true);
@@ -136,6 +136,10 @@ export function Privacy() {
                 </p>
                 <ul className="mt-2 space-y-1 text-sm text-graphite-300">
                   <li>· Your messages and conversation context go to {data.cloud_provider}</li>
+                  <li>
+                    · If you ticked backups in AI Model Hub, they receive the same when the cloud
+                    model fails
+                  </li>
                   <li>· Text from files you ask about is included in the request</li>
                   <li>· Your files, credentials and audit log are never sent</li>
                   <li>· PRIVIA will still ask before every high-impact action</li>

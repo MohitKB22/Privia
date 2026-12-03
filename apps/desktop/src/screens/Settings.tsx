@@ -243,6 +243,14 @@ function ModelSettings() {
                   Not configured. Basic use never needs it.
                 </span>
               )}
+              <button
+                type="button"
+                className="btn-quiet ml-2 h-6 px-1.5 text-xs"
+                onClick={() => navigate('models')}
+              >
+                AI Model Hub
+                <Icon name="arrowRight" className="h-3 w-3" />
+              </button>
             </Row>
           </dl>
 

@@ -15,11 +15,15 @@ import type {
   EmailDraft,
   FileEntry,
   MemoryRecord,
+  ModelHubState,
   ModelsResponse,
   PendingApproval,
   Note,
   Preferences,
   PrivacyState,
+  ProviderModel,
+  ProviderTest,
+  RoutingPolicy,
   ScopeInfo,
   StatusResponse,
   StreamEvent,
@@ -180,6 +184,28 @@ export const api = {
   models: () => get<ModelsResponse>('/api/v1/models'),
   setLocalModel: (model: string) =>
     put<{ local: ModelsResponse['local'] }>('/api/v1/models/local', { model }),
+
+  // AI Model Hub. A key is sent once, to be stored; no call ever returns one.
+  modelHub: () => get<ModelHubState>('/api/v1/models/providers'),
+  saveProviderKey: (id: string, apiKey: string) =>
+    put<ModelHubState>(`/api/v1/models/providers/${encodeURIComponent(id)}/key`, {
+      api_key: apiKey,
+    }),
+  removeProviderKey: (id: string) =>
+    del<ModelHubState>(`/api/v1/models/providers/${encodeURIComponent(id)}/key`),
+  testProvider: (id: string) =>
+    post<ProviderTest>(`/api/v1/models/providers/${encodeURIComponent(id)}/test`),
+  providerModels: (id: string) =>
+    get<{ provider: string; models: ProviderModel[]; model: string }>(
+      `/api/v1/models/providers/${encodeURIComponent(id)}/models`,
+    ),
+  setProviderModel: (id: string, model: string) =>
+    put<ModelHubState>(`/api/v1/models/providers/${encodeURIComponent(id)}/model`, { model }),
+  setActiveModel: (provider: string, model: string) =>
+    put<ModelHubState>('/api/v1/models/active', { provider, model }),
+  setRouting: (
+    patch: Partial<Omit<RoutingPolicy, 'cloud_provider'>> & { cloud_provider?: string },
+  ) => put<ModelHubState>('/api/v1/models/routing', patch),
 
   approvals: () => get<{ count: number; approvals: PendingApproval[] }>('/api/v1/approvals'),
 

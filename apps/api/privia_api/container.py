@@ -16,6 +16,7 @@ from typing import Any
 from privia_agent.orchestrator import Agent
 from privia_embeddings import Embedder, build_embedder
 from privia_integrations.registry import ProviderSet, build_providers
+from privia_llm.registry import ProviderRegistry
 from privia_llm.router import LLMRouter
 from privia_memory.service import MemoryService
 from privia_observability.logging import StructuredLogger, configure_logging, get_logger
@@ -199,7 +200,11 @@ def build_container(
         max_output_bytes=settings.max_tool_output_bytes,
         logger=logger.bind("tools"),
     )
-    router = LLMRouter(settings, permissions)
+    # Cloud keys live in the SecretStore (keychain or encrypted file); model
+    # choices and routing policy live in the settings table. Neither is ever
+    # returned to the frontend.
+    model_registry = ProviderRegistry(settings, providers.secrets, repositories.settings)
+    router = LLMRouter(settings, permissions, registry=model_registry)
     embedder = build_embedder(settings)
     memory = MemoryService(repositories.memories, repositories.messages, embedder, settings)
     agent = Agent(router, runtime, repositories, memory, logger=logger.bind("agent"))

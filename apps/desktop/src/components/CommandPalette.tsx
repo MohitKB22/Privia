@@ -23,6 +23,11 @@ interface Command {
 const SCREENS: { screen: Screen; icon: IconName; keywords: string }[] = [
   { screen: 'home', icon: 'home', keywords: 'start overview dashboard' },
   { screen: 'workspace', icon: 'workspace', keywords: 'chat conversation talk ask assistant' },
+  {
+    screen: 'models',
+    icon: 'cpu',
+    keywords: 'model hub gemini groq openrouter openai anthropic ollama api key cloud routing',
+  },
   { screen: 'files', icon: 'files', keywords: 'documents folders browse' },
   { screen: 'memory', icon: 'brain', keywords: 'remember facts recall' },
   { screen: 'notes', icon: 'note', keywords: 'notes write jot' },
