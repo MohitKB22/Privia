@@ -1,6 +1,6 @@
 # PRIVIA 2.0 — Phase 0 audit and implementation plan
 
-Status: approved plan, 3 Dec 2026. Baseline: `main` @ 359d71f (release 1.0.1). Phase 1 implemented (see 3.1, "As built").
+Status: approved plan, 3 Dec 2026. Baseline: `main` @ 359d71f (release 1.0.1). Phases 1 and 2 implemented (see "As built" under 3.1 and 3.2).
 Principle kept throughout: **the language model proposes, a deterministic runtime disposes.**
 
 ## 1. Audit: what 2.0 can reuse
@@ -60,6 +60,19 @@ Model IDs and free limits change often, so PRIVIA must discover models at runtim
 - Sources: file sources go through the existing path guard (allowed folders only); URLs through `urls.py` (no private/loopback addresses, size and type limits). Injection scan results are shown on the source card.
 - Generators (summary, compare, study guide, FAQ, quiz, flashcards, research brief) are prompt templates over the same grounded pipeline, saved as `notebook_artifacts`, exportable as Markdown.
 - UI: **Notebook** screen with notebooks list, chat with streamed answers and clickable citations, source library with status and excerpt viewer.
+
+**As built (Phase 2).** Differences from the plan above, and why:
+
+- One conversation per notebook (`notebook_messages`), not a separate conversations table: nothing in the brief needed several chats per notebook.
+- Passages are about 1,200 characters (roughly 300 tokens) rather than 800 tokens, and never cross a page boundary, so a citation's page is exact.
+- Retrieval fuses BM25 and vector rankings with reciprocal rank fusion. Whether there is enough evidence is decided by how many of the question's content words a passage contains (plus semantic similarity when a real embedding model is installed), not by the fused score, which is not calibrated.
+- Without a language model, answers and summaries are quoted passages with citations rather than templated text; comparisons, FAQs, quizzes and flashcards report that they need a model.
+- Ollama is now asked for an 8,192-token context on notebook calls (`GenerationOptions.context_tokens`), because its default window silently drops the start of a long prompt.
+- `wrap_untrusted` now rewrites an embedded closing tag or END marker, so a source cannot close its own envelope. This protects every caller, not only the Notebook.
+- `.docx` is parsed with expat directly, with every DTD and entity hook refusing, because the C ElementTree parser does not expose those hooks.
+- Web and file-path sources go through the same permission checks as the tools (`browser:read`, `files:read` with the path); uploads need none because the user picked the file.
+- Added beyond the plan: notebooks are included in the data export and in Privacy Center purge, and the release smoke test now reads a PDF into a notebook and checks the cited answer, which proves pypdf and the notebook package are bundled.
+- Not built (decided 3 Dec): NotebookLM Enterprise import and YouTube transcript scraping. README "Known limitations" says why.
 
 ### 3.3 Voice Agent (Phase 3)
 

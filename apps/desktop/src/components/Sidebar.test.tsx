@@ -8,6 +8,7 @@ vi.mock('@/lib/preferences', () => ({ savePreferences: () => Promise.resolve({})
 const SECTIONS = [
   'Home',
   'AI Workspace',
+  'Notebook',
   'My Files',
   'Memory',
   'Notes',

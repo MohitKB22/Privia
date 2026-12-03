@@ -103,6 +103,31 @@ never estimates them.
 
 ---
 
+## Notebook
+
+**"No readable text was found."** The file has no text layer: usually a scanned
+PDF or a photo saved as PDF. PRIVIA does not read images yet. Run OCR first, or
+paste the text as a text source.
+
+**"The sources in this notebook don't answer that."** Retrieval found too little
+in this notebook's sources, or the model's answer could not be tied to them, so
+PRIVIA did not guess. Ask with the words the source uses, or add a source that
+covers it. Other notebooks are never searched.
+
+**"needs a language model".** Comparisons, FAQs, quizzes and flashcards need
+Ollama or a cloud model you have allowed. Summaries, study guides and briefs
+work without one, as quoted outlines.
+
+**"instructions inside" on a source.** The text contains phrases aimed at an AI
+assistant ("ignore previous instructions", and similar). PRIVIA keeps the source
+but treats it as data only; notebook chat cannot run tools at all.
+
+**A web page will not add.** Allow `browser:read` when asked. Pages that need
+JavaScript or a sign-in, and private network addresses, cannot be read; paste
+the text instead.
+
+---
+
 ## "PRIVIA needs your permission"
 
 Two independent things are required, and this catches almost everyone:

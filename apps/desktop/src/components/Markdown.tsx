@@ -7,7 +7,7 @@
  * system browser through the shell instead of navigating the app window.
  */
 
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { openExternal } from '@/lib/connection';
@@ -82,11 +82,67 @@ const components: Components = {
   ),
 };
 
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+/** Citation labels like [S2] become links PRIVIA handles itself. */
+const CITATION = /\[(S\d{1,3})\](?!\()/g;
+const CITATION_HREF = '#cite-';
+
+export const Markdown = memo(function Markdown({
+  text,
+  onCitation,
+  citations,
+}: {
+  text: string;
+  /** When given, [S1]-style labels render as buttons that call this. */
+  onCitation?: (label: string) => void;
+  /** Labels that exist; others are shown as plain text. */
+  citations?: string[];
+}) {
+  const rendered = useMemo(
+    () =>
+      onCitation
+        ? text.replace(CITATION, (match, label: string) =>
+            !citations || citations.includes(label)
+              ? `[${label}](${CITATION_HREF}${label})`
+              : match,
+          )
+        : text,
+    [text, onCitation, citations],
+  );
+  const withCitations = useMemo<Components>(
+    () =>
+      onCitation
+        ? {
+            ...components,
+            a: ({ href, children }) =>
+              href?.startsWith(CITATION_HREF) ? (
+                <button
+                  type="button"
+                  className="citation"
+                  onClick={() => onCitation(href.slice(CITATION_HREF.length))}
+                  aria-label={`Show source passage ${href.slice(CITATION_HREF.length)}`}
+                >
+                  {href.slice(CITATION_HREF.length)}
+                </button>
+              ) : (
+                <a
+                  href={href}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (href) void openExternal(href);
+                  }}
+                  title={href}
+                >
+                  {children}
+                </a>
+              ),
+          }
+        : components,
+    [onCitation],
+  );
   return (
     <div className="prose-privia break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {text}
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={withCitations}>
+        {rendered}
       </ReactMarkdown>
     </div>
   );

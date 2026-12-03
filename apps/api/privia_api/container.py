@@ -19,6 +19,7 @@ from privia_integrations.registry import ProviderSet, build_providers
 from privia_llm.registry import ProviderRegistry
 from privia_llm.router import LLMRouter
 from privia_memory.service import MemoryService
+from privia_notebook import NotebookService, Retriever
 from privia_observability.logging import StructuredLogger, configure_logging, get_logger
 from privia_observability.metrics import Metrics, get_metrics
 from privia_security.audit import AuditLogger, DatabaseAuditSink, InMemoryAuditSink
@@ -54,6 +55,7 @@ class Container:
     memory: MemoryService
     embedder: Embedder
     agent: Agent
+    notebooks: NotebookService
     stt: SttProvider
     tts: TtsProvider
     secrets: SecretStore
@@ -208,6 +210,16 @@ def build_container(
     embedder = build_embedder(settings)
     memory = MemoryService(repositories.memories, repositories.messages, embedder, settings)
     agent = Agent(router, runtime, repositories, memory, logger=logger.bind("agent"))
+    notebooks = NotebookService(
+        repositories.notebooks,
+        Retriever(repositories.notebooks, embedder),
+        router,
+        permissions=permissions,
+        audit=audit,
+        browser=providers.browser,
+        path_guard=providers.path_guard,
+        max_upload_bytes=settings.max_upload_bytes,
+    )
 
     container = Container(
         settings=settings,
@@ -222,6 +234,7 @@ def build_container(
         memory=memory,
         embedder=embedder,
         agent=agent,
+        notebooks=notebooks,
         stt=build_stt(settings),
         tts=build_tts(settings),
         secrets=providers.secrets,

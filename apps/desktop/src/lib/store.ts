@@ -49,6 +49,7 @@ export function createStore<T extends object>(initial: T) {
 export type Screen =
   | 'home'
   | 'workspace'
+  | 'notebook'
   | 'models'
   | 'files'
   | 'memory'
@@ -65,6 +66,7 @@ export type Screen =
 export const SCREEN_TITLES: Record<Screen, string> = {
   home: 'Home',
   workspace: 'AI Workspace',
+  notebook: 'Notebook',
   models: 'AI Model Hub',
   files: 'My Files',
   memory: 'Memory',

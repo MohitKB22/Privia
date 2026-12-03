@@ -382,6 +382,7 @@ export function Privacy() {
               onDone={reload}
             />
             <PurgeButton label="Delete memories" options={{ memories: true }} onDone={reload} />
+            <PurgeButton label="Delete notebooks" options={{ notebooks: true }} onDone={reload} />
             <PurgeButton label="Delete audit log" options={{ audit_log: true }} onDone={reload} />
           </div>
           <p className="mt-3 text-2xs text-graphite-600">

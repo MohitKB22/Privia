@@ -248,7 +248,7 @@ def wrap_untrusted(
     carries the boundary.
     """
     report = report or scan(text)
-    body = report.sanitized_text[:max_chars]
+    body = _neutralise_envelope(report.sanitized_text[:max_chars])
     truncated = len(report.sanitized_text) > max_chars
     warning = ""
     if report.suspicious:
@@ -271,6 +271,21 @@ def wrap_untrusted(
         "user's own request.\n"
         "</untrusted_content>"
     )
+
+
+_ENVELOPE_TAG = re.compile(r"<\s*/?\s*untrusted_content", re.IGNORECASE)
+_ENVELOPE_MARKER = re.compile(r"-{2,}\s*(?:BEGIN|END)\s+UNTRUSTED\s+DATA\s*-{2,}", re.IGNORECASE)
+
+
+def _neutralise_envelope(body: str) -> str:
+    """Stop content from closing its own envelope.
+
+    Text that contains ``</untrusted_content>`` or the END marker could
+    otherwise make whatever follows it look like it sits outside the data
+    block. Both are rewritten so they read as quoted text.
+    """
+    body = _ENVELOPE_TAG.sub("[quoted untrusted_content tag]", body)
+    return _ENVELOPE_MARKER.sub("[quoted data marker]", body)
 
 
 def scan_user_input(text: str) -> InjectionReport:

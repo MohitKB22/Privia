@@ -16,6 +16,14 @@ import type {
   FileEntry,
   MemoryRecord,
   ModelHubState,
+  DocumentType,
+  Notebook,
+  NotebookDetail,
+  NotebookDocument,
+  NotebookMessage,
+  NotebookPassage,
+  NotebookSource,
+  NotebookStreamEvent,
   ModelsResponse,
   PendingApproval,
   Note,
@@ -150,6 +158,42 @@ async function chatStream(
   await readEventStream(response, (data) => onEvent(data as unknown as StreamEvent), signal);
 }
 
+/** Ask a notebook question; tokens are a draft, `done` carries the verified answer. */
+async function askNotebookStream(
+  notebookId: string,
+  question: string,
+  onEvent: (event: NotebookStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await send(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/ask/stream`, {
+    method: 'POST',
+    body: JSON.stringify({ question }),
+    signal,
+  });
+  if (!response.ok) throw await failure(response);
+  await readEventStream(
+    response,
+    (data) => onEvent(data as unknown as NotebookStreamEvent),
+    signal,
+  );
+}
+
+async function uploadNotebookSource(notebookId: string, file: File): Promise<NotebookSource> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return request<NotebookSource>(
+    `/api/v1/notebooks/${encodeURIComponent(notebookId)}/sources/upload`,
+    { method: 'POST', body: form },
+  );
+}
+
+/** Text endpoints (Markdown export) return the body as a string. */
+async function getText(path: string): Promise<string> {
+  const response = await send(path);
+  if (!response.ok) throw await failure(response);
+  return response.text();
+}
+
 const get = <T>(path: string) => request<T>(path);
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
@@ -206,6 +250,59 @@ export const api = {
   setRouting: (
     patch: Partial<Omit<RoutingPolicy, 'cloud_provider'>> & { cloud_provider?: string },
   ) => put<ModelHubState>('/api/v1/models/routing', patch),
+
+  // Notebooks
+  notebooks: () =>
+    get<{ notebooks: Notebook[]; document_types: DocumentType[] }>('/api/v1/notebooks'),
+  createNotebook: (title: string) => post<Notebook>('/api/v1/notebooks', { title }),
+  notebook: (id: string) => get<NotebookDetail>(`/api/v1/notebooks/${encodeURIComponent(id)}`),
+  renameNotebook: (id: string, title: string) =>
+    request<Notebook>(`/api/v1/notebooks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title }),
+    }),
+  deleteNotebook: (id: string) =>
+    del<{ deleted: string }>(`/api/v1/notebooks/${encodeURIComponent(id)}`),
+  uploadNotebookSource,
+  addNotebookSource: (
+    id: string,
+    body: {
+      kind: 'text' | 'url' | 'path';
+      title?: string;
+      text?: string;
+      url?: string;
+      path?: string;
+    },
+  ) => post<NotebookSource>(`/api/v1/notebooks/${encodeURIComponent(id)}/sources`, body),
+  notebookSource: (id: string, sourceId: string) =>
+    get<{ source: NotebookSource; passages: NotebookPassage[] }>(
+      `/api/v1/notebooks/${encodeURIComponent(id)}/sources/${encodeURIComponent(sourceId)}`,
+    ),
+  removeNotebookSource: (id: string, sourceId: string) =>
+    del<{ deleted: string }>(
+      `/api/v1/notebooks/${encodeURIComponent(id)}/sources/${encodeURIComponent(sourceId)}`,
+    ),
+  askNotebook: (id: string, question: string) =>
+    post<{ message: NotebookMessage; dropped_citations: number }>(
+      `/api/v1/notebooks/${encodeURIComponent(id)}/ask`,
+      { question },
+    ),
+  askNotebookStream,
+  clearNotebookChat: (id: string) =>
+    del<{ deleted: number }>(`/api/v1/notebooks/${encodeURIComponent(id)}/messages`),
+  createNotebookDocument: (id: string, kind: string, sourceIds: string[] = []) =>
+    post<NotebookDocument>(`/api/v1/notebooks/${encodeURIComponent(id)}/documents`, {
+      kind,
+      source_ids: sourceIds,
+    }),
+  deleteNotebookDocument: (id: string, documentId: string) =>
+    del<{ deleted: string }>(
+      `/api/v1/notebooks/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,
+    ),
+  notebookDocumentMarkdown: (id: string, documentId: string) =>
+    getText(
+      `/api/v1/notebooks/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}/markdown`,
+    ),
 
   approvals: () => get<{ count: number; approvals: PendingApproval[] }>('/api/v1/approvals'),
 
@@ -292,9 +389,16 @@ export const api = {
   setPrivacy: (patch: Record<string, unknown>) =>
     post<{ changed: Record<string, unknown> }>('/api/v1/privacy', patch),
   exportData: () => get<Record<string, unknown>>('/api/v1/privacy/export'),
-  purge: (options: { conversations?: boolean; memories?: boolean; audit_log?: boolean }) => {
+  purge: (options: {
+    conversations?: boolean;
+    memories?: boolean;
+    notebooks?: boolean;
+    audit_log?: boolean;
+  }) => {
+    // Name every category, so a button only ever deletes what its label says.
     const search = new URLSearchParams();
-    Object.entries(options).forEach(([k, v]) => search.set(k, String(Boolean(v))));
+    const all = { conversations: false, memories: false, notebooks: false, audit_log: false };
+    Object.entries({ ...all, ...options }).forEach(([k, v]) => search.set(k, String(Boolean(v))));
     return post<{ deleted: Record<string, number> }>(`/api/v1/privacy/purge?${search.toString()}`);
   },
 

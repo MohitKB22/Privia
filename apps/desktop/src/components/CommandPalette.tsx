@@ -24,6 +24,11 @@ const SCREENS: { screen: Screen; icon: IconName; keywords: string }[] = [
   { screen: 'home', icon: 'home', keywords: 'start overview dashboard' },
   { screen: 'workspace', icon: 'workspace', keywords: 'chat conversation talk ask assistant' },
   {
+    screen: 'notebook',
+    icon: 'notebook',
+    keywords: 'notebook sources pdf docx research cite citations study guide quiz flashcards',
+  },
+  {
     screen: 'models',
     icon: 'cpu',
     keywords: 'model hub gemini groq openrouter openai anthropic ollama api key cloud routing',

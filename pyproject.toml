@@ -31,6 +31,8 @@ dependencies = [
   "python-multipart>=0.0.9,<1.0",
   "typing-extensions>=4.10",
   "cryptography>=42.0",
+  # PDF text extraction for Notebook sources. Pure Python, BSD licence.
+  "pypdf>=6.1,<8.0",
   # The standard-library audioop module was removed in Python 3.13 (PEP 594).
   # audioop-lts is the maintained drop-in replacement with the same API.
   "audioop-lts>=0.2.1; python_version >= '3.13'",
@@ -73,6 +75,7 @@ privia_observability = "packages/observability/privia_observability"
 privia_memory = "packages/memory/privia_memory"
 privia_tools = "packages/tool-runtime/privia_tools"
 privia_agent = "packages/agent-core/privia_agent"
+privia_notebook = "packages/notebook/privia_notebook"
 privia_llm = "services/llm/privia_llm"
 privia_embeddings = "services/embeddings/privia_embeddings"
 privia_speech = "services/speech/privia_speech"
@@ -88,6 +91,7 @@ where = [
   "packages/memory",
   "packages/tool-runtime",
   "packages/agent-core",
+  "packages/notebook",
   "services/llm",
   "services/embeddings",
   "services/speech",
@@ -117,6 +121,7 @@ pythonpath = [
   "packages/memory",
   "packages/tool-runtime",
   "packages/agent-core",
+  "packages/notebook",
   "services/llm",
   "services/embeddings",
   "services/speech",
@@ -134,7 +139,7 @@ filterwarnings = ["error::DeprecationWarning:privia_.*"]
 [tool.coverage.run]
 branch = true
 source = ["privia_shared", "privia_security", "privia_storage", "privia_observability",
-          "privia_memory", "privia_tools", "privia_agent", "privia_llm",
+          "privia_memory", "privia_tools", "privia_agent", "privia_notebook", "privia_llm",
           "privia_embeddings", "privia_speech", "privia_integrations", "privia_api"]
 omit = ["*/__main__.py"]
 
@@ -180,13 +185,13 @@ ignore = [
 [tool.ruff.lint.isort]
 known-first-party = ["privia_shared", "privia_security", "privia_storage",
                      "privia_observability", "privia_memory", "privia_tools",
-                     "privia_agent", "privia_llm", "privia_embeddings",
+                     "privia_agent", "privia_notebook", "privia_llm", "privia_embeddings",
                      "privia_speech", "privia_integrations", "privia_api"]
 
 [tool.mypy]
 python_version = "3.10"
 plugins = ["pydantic.mypy"]
-mypy_path = "packages/shared-types:packages/security:packages/storage:packages/observability:packages/memory:packages/tool-runtime:packages/agent-core:services/llm:services/embeddings:services/speech:services/integrations:apps/api"
+mypy_path = "packages/shared-types:packages/security:packages/storage:packages/observability:packages/memory:packages/tool-runtime:packages/agent-core:packages/notebook:services/llm:services/embeddings:services/speech:services/integrations:apps/api"
 warn_unused_configs = true
 warn_redundant_casts = true
 warn_unused_ignores = false

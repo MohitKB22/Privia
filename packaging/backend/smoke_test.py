@@ -9,13 +9,16 @@ Checks, in a throwaway data directory:
 2. it refuses ``/api/v1/status`` without the per-launch token and serves it with it,
 3. it created and migrated its SQLite database from the bundled SQL files,
 4. it refuses a foreign ``Host`` header (DNS-rebinding protection),
-5. it exits on its own once its stdin closes, as it does when the shell quits.
+5. a Notebook can read a PDF and answer from it with a citation (pypdf and the
+   notebook package were bundled),
+6. it exits on its own once its stdin closes, as it does when the shell quits.
 
 Exit code 0 means every check passed.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import secrets
@@ -29,6 +32,19 @@ import urllib.request
 
 START_TIMEOUT = 60.0
 EXIT_TIMEOUT = 15.0
+#: A one-page PDF whose only text is the sentence below.
+SMOKE_PDF = base64.b64decode(
+    "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRp"
+    "Y2EgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL0xlbmd0aCA4NCA+PgpzdHJlYW0KQlQgL0YxIDExIFRmIDcyIDcyMCBU"
+    "ZCAxNCBUTAooUFJJVklBIHNpZGVjYXIgc21va2UgdGVzdDogcHlwZGYgaXMgYnVuZGxlZC4pIFRqIFQqCkVUCmVu"
+    "ZHN0cmVhbQplbmRvYmoKMyAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDQgMCBSIC9NZWRpYUJveCBbMCAw"
+    "IDYxMiA3OTJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDEgMCBSID4+ID4+IC9Db250ZW50cyAyIDAgUiA+"
+    "PgplbmRvYmoKNCAwIG9iago8PCAvVHlwZSAvUGFnZXMgL0tpZHMgWzMgMCBSXSAvQ291bnQgMSA+PgplbmRvYmoK"
+    "NSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgNCAwIFIgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAw"
+    "MDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDc5IDAwMDAwIG4gCjAwMDAwMDAyMTMgMDAw"
+    "MDAgbiAKMDAwMDAwMDMzOSAwMDAwMCBuIAowMDAwMDAwMzk2IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAv"
+    "Um9vdCA1IDAgUiA+PgpzdGFydHhyZWYKNDQ1CiUlRU9GCg=="
+)
 
 
 def free_port() -> int:
@@ -50,6 +66,62 @@ def request(port: int, path: str, token: str | None = None, host: str | None = N
             return response.status, json.loads(response.read() or b"null")
     except urllib.error.HTTPError as exc:
         return exc.code, None
+
+
+def send(port: int, method: str, path: str, token: str, body: bytes, content_type: str):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}",
+        data=body,
+        method=method,
+        headers={"authorization": f"Bearer {token}", "content-type": content_type},
+    )
+    try:
+        with opener.open(req, timeout=30) as response:
+            return response.status, json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read() or b"null")
+
+
+def notebook_check(port: int, token: str) -> str | None:
+    """Read a PDF into a notebook and get a cited answer. None means it worked."""
+    code, notebook = send(
+        port, "POST", "/api/v1/notebooks", token, b'{"title": "Smoke test"}', "application/json"
+    )
+    if code != 200:
+        return f"create notebook -> {code}"
+    boundary = "privia-smoke"
+    form = (
+        (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; '
+            'filename="smoke.pdf"\r\nContent-Type: application/pdf\r\n\r\n'
+        ).encode()
+        + SMOKE_PDF
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+    path = f"/api/v1/notebooks/{notebook['id']}"
+    code, source = send(
+        port,
+        "POST",
+        f"{path}/sources/upload",
+        token,
+        form,
+        f"multipart/form-data; boundary={boundary}",
+    )
+    if code != 200 or (source or {}).get("pages") != 1:
+        return f"PDF upload -> {code}: {source}"
+    code, answer = send(
+        port,
+        "POST",
+        f"{path}/ask",
+        token,
+        b'{"question": "What does the sidecar smoke test say is bundled?"}',
+        "application/json",
+    )
+    message = (answer or {}).get("message") or {}
+    if code != 200 or not message.get("citations"):
+        return f"notebook answer -> {code}: {message.get('content')}"
+    return None
 
 
 def main(binary: str) -> int:
@@ -106,6 +178,11 @@ def main(binary: str) -> int:
                     print("ok   foreign Host header refused")
                 else:
                     failures.append(f"foreign Host header -> {code} (expected 403)")
+                problem = notebook_check(port, token)
+                if problem is None:
+                    print("ok   notebook read a PDF and answered with a citation")
+                else:
+                    failures.append(problem)
         finally:
             assert process.stdin is not None
             process.stdin.close()  # what happens when the desktop shell exits
