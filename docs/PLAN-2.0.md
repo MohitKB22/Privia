@@ -1,6 +1,6 @@
 # PRIVIA 2.0 — Phase 0 audit and implementation plan
 
-Status: approved plan, 3 Dec 2026. Baseline: `main` @ 359d71f (release 1.0.1). Phases 1 and 2 implemented (see "As built" under 3.1 and 3.2).
+Status: approved plan, 3 Dec 2026. Baseline: `main` @ 359d71f (release 1.0.1). Phases 1–3 implemented (see "As built" under 3.1, 3.2 and 3.3).
 Principle kept throughout: **the language model proposes, a deterministic runtime disposes.**
 
 ## 1. Audit: what 2.0 can reuse
@@ -100,7 +100,8 @@ Each phase ends green (ruff, black, mypy, pytest, eslint, tsc, vitest, cargo cli
 ## 5. New dependencies (proposed)
 
 - `pypdf` (BSD, pure Python) for PDF text with page numbers. DOCX is read with the standard library (`zipfile` + XML), no dependency.
-- No new frontend dependencies planned (AudioWorklet and WebSocket are built in).
+- `websockets` (BSD) is now declared directly for the Gemini Live client; it was already installed through `uvicorn[standard]`.
+- No new frontend dependencies (AudioWorklet and WebSocket are built in).
 
 ## 6. Decisions (owner, 3 Dec 2026)
 

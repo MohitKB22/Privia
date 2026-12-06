@@ -163,7 +163,9 @@ describe('Voice', () => {
     serve(status({}, 'gemini'));
     const { Voice } = await import('./Voice');
     render(<Voice />);
-    expect(await screen.findByText(/Gemini key saved, Gemini chosen as cloud model/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Gemini key saved, Gemini chosen as cloud model/),
+    ).toBeInTheDocument();
     expect(screen.getByText('Cloud processing turned on')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /start talking/i })).toBeDisabled();
     expect(screen.getByText(/aistudio\.google\.com\/apikey/)).toBeInTheDocument();
