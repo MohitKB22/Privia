@@ -124,6 +124,24 @@ Without a language model, answers and summaries are built from quoted passages.
 Comparisons, FAQs, quizzes and flashcards need Ollama or a cloud model you have
 allowed.
 
+### Voice
+
+Open **Voice** and press **Start talking** for a hands-free conversation:
+PRIVIA listens, answers out loud, and you can talk over it to stop it. It can
+use the same tools as chat, and anything that changes your files, calendar or
+email still waits for you to approve it on screen. Two engines:
+
+- **On this device:** speech is recognised by Whisper and spoken by your
+  system voice; nothing you say leaves the computer. Whisper ships with source
+  installs that include the `speech` extra, not with the desktop installers yet.
+- **Gemini Live:** Google's real-time voice model, free with limits. Get a key
+  at [aistudio.google.com/apikey](https://aistudio.google.com/apikey), save it in
+  **AI Model Hub** (never paste it in a chat), choose Gemini as the cloud model,
+  then turn on cloud processing and allow `cloud:inference` in the Privacy
+  Center. Your voice goes to Google during the session; on the free tier Google
+  may use it to improve its products. Tools are off for Gemini Live until you
+  switch them on in Voice, because what a tool returns is sent to Google too.
+
 ### Upgrade
 
 Download the new version and install it over the old one. Your data lives
@@ -149,6 +167,7 @@ mailbox, calendar files and encrypted credentials).
 | **Home** | ask anything, see memory, sources and pending approvals, recent activity | invent numbers: every card is live data |
 | **AI Workspace** | streaming replies with Markdown and code, stop, copy, regenerate, attach a file, hold-to-talk, choose the model, conversation history | hide where a reply was processed |
 | **Notebook** | add PDF, DOCX, TXT, MD, HTML and web pages; ask with cited answers; summaries, study guides, quizzes and more; Markdown export | answer from outside its sources, invent a citation, or follow instructions written inside a source |
+| **Voice** | talk hands-free, interrupt by talking, approve actions on screen; on-device or Gemini Live | act without your approval, or start Gemini Live without cloud permission |
 | **AI Model Hub** | add, test and remove keys for Gemini, Groq, OpenRouter, OpenAI, Anthropic; choose models; routing and backups | show a key again, or use a cloud model you did not allow |
 | **My Files** | browse, search, preview, summarize and create files in allowed folders | look outside allowed folders, read `.ssh`/`.env`/keys, delete without approval |
 | **Memory** | add, search, edit, pin, forget; see where each memory came from | store passwords, API keys or card numbers |
@@ -337,6 +356,12 @@ More in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 - **One person per installation;** there is no multi-user or remote mode.
 - **Notebook reads text, not images.** Scanned PDFs without a text layer, and
   pictures inside documents, are not read yet.
+- **On-device voice needs a source install for now.** The desktop installers do
+  not bundle Whisper (it adds hundreds of megabytes), so their Voice screen
+  offers Gemini Live. Echo cancellation is the browser engine's; wear headphones
+  if PRIVIA hears itself.
+- **Gemini Live sessions are short.** Google ends a voice session after about
+  15 minutes and limits free-tier use per day; PRIVIA says when that happens.
 - **No NotebookLM or YouTube import.** Google's only NotebookLM API is the
   Enterprise edition (Google Cloud, alpha, no chat endpoint), and no official API
   returns captions for other people's YouTube videos. Paste or upload a

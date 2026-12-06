@@ -320,6 +320,63 @@ says so and there are no citations.
 
 Audio is processed in memory and never written to disk by the server.
 
+### Voice agent
+
+- `GET /api/v1/voice/agent` — the saved voice settings (`mode`, `live_model`,
+  `live_voice`, `live_tools`), whether on-device speech is installed, and what
+  Gemini Live still needs (`key_configured`, `cloud_processing`,
+  `cloud_inference`, `allowed`, `reason`). Never contains a key.
+- `PUT /api/v1/voice/agent` — change any of the four settings. `mode` is
+  `local` or `gemini`; `live_voice` must be one of the listed voices or `""`.
+- `GET /api/v1/voice/agent/models` — asks Google which live models the saved
+  Gemini key can use. Sends only the key; nothing you said.
+
+### `WS /api/v1/voice/live`
+
+A live spoken conversation. HTTP middleware does not run for WebSockets, so
+the route itself refuses a foreign `Host` or `Origin` and, when a token is set,
+a missing or wrong token. Browsers cannot put headers on a WebSocket, so the
+token is offered as a subprotocol: `Sec-WebSocket-Protocol: privia.v1,
+privia-token.<token>`. The server selects `privia.v1` and never echoes the
+token. A non-browser client may send `Authorization: Bearer <token>` instead.
+Only one voice session runs at a time.
+
+**Client to server.** The first message must be
+`{"type": "start", "mode": "local" | "gemini", "session_id"?: "..."}`. After
+`ready`, binary frames are microphone audio: 16-bit little-endian mono PCM at
+16 kHz, at most 64 KiB per frame. Text frames are JSON:
+
+| `type` | Fields | Meaning |
+| --- | --- | --- |
+| `audio_end` | | The microphone was muted; finish the current turn. |
+| `text` | `text` | A typed turn. |
+| `interrupt` | | Stop talking (barge-in by button). |
+| `confirm` | `confirmation_id`, `approve` | The person's decision on a pending action. |
+| `end` | | End the session. |
+
+**Server to client.** Binary frames are speech: 16-bit mono PCM at the rate of
+the latest `audio_format` event (24 kHz). JSON events:
+
+| `type` | Fields |
+| --- | --- |
+| `ready` | `mode`, `session_id`, `processing`, `speech_output`, `model`?, `tools`? |
+| `state` | `state`: `connecting`, `listening`, `processing`, `speaking`, `interrupted`, `disconnected`, `error` |
+| `audio_format` | `sample_rate` |
+| `transcript` | `role` (`user` or `assistant`), `text`, `final` (partial Gemini fragments have `final: false`) |
+| `speech_started` | On-device mode heard speech start; stop playback. |
+| `interrupted` | The person talked over the reply; drop queued audio. |
+| `turn_complete` | |
+| `tool` | `name`, `status` (`running`, `done`, `failed`, `awaiting_confirmation`), `accessed_resources`? |
+| `activity` | On-device mode: the agent's progress event. |
+| `confirmation` | `confirmation`: the same object as chat's `pending_confirmation`. |
+| `confirmation_result` | `confirmation_id`, `approved` |
+| `notice` | `message` |
+| `error` | `code`, `message`, `recoverable`. Non-recoverable codes: `CLOUD_NOT_ALLOWED`, `STT_UNAVAILABLE`, `LIVE_AUTH`, `LIVE_QUOTA`, `LIVE_MODEL`, `LIVE_NETWORK`, `LIVE_CLOSED`, `CONFLICT` (another session is running). |
+
+A `confirm` is checked exactly like chat's `confirmation_id`: it must exist,
+belong to this conversation, be unanswered and unexpired. A model never sends
+one.
+
 ---
 
 ## Example: a complete session

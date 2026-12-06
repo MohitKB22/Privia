@@ -467,3 +467,76 @@ export type NotebookStreamEvent =
   | { type: 'token'; text: string }
   | { type: 'done'; message: NotebookMessage; dropped_citations: number }
   | { type: 'error'; code: string; message: string };
+
+// -- Voice agent -------------------------------------------------------------
+
+export type VoiceMode = 'local' | 'gemini';
+
+export type VoiceServerState =
+  | 'idle'
+  | 'connecting'
+  | 'listening'
+  | 'processing'
+  | 'speaking'
+  | 'interrupted'
+  | 'disconnected'
+  | 'error';
+
+export interface VoicePreferences {
+  mode: VoiceMode;
+  live_model: string;
+  live_voice: string | null;
+  live_tools: boolean;
+}
+
+export interface VoiceAgentStatus {
+  preferences: VoicePreferences;
+  local: {
+    available: boolean;
+    detail: string | null;
+    speech_output: boolean;
+    speech_output_detail: string | null;
+  };
+  gemini: {
+    key_configured: boolean;
+    cloud_processing: boolean;
+    cloud_inference: boolean;
+    allowed: boolean;
+    reason: string;
+    default_model: string;
+    free_tier_models: string[];
+    voices: string[];
+    notice: string;
+    never_offered_tools: string[];
+  };
+  active: boolean;
+}
+
+/** What the backend sends over the voice socket (audio arrives as binary frames). */
+export type VoiceEvent =
+  | {
+      type: 'ready';
+      mode: VoiceMode;
+      session_id: string;
+      processing: string;
+      speech_output: boolean;
+      model?: string;
+      tools?: boolean;
+    }
+  | { type: 'state'; state: VoiceServerState }
+  | { type: 'audio_format'; sample_rate: number }
+  | { type: 'transcript'; role: 'user' | 'assistant'; text: string; final: boolean }
+  | { type: 'speech_started' }
+  | { type: 'interrupted' }
+  | { type: 'turn_complete' }
+  | {
+      type: 'tool';
+      name: string;
+      status: 'running' | 'done' | 'failed' | 'awaiting_confirmation';
+      accessed_resources?: string[];
+    }
+  | { type: 'activity'; event: { type: string; message?: string; tool?: string } }
+  | { type: 'confirmation'; confirmation: ConfirmationRequest }
+  | { type: 'confirmation_result'; confirmation_id: string; approved: boolean }
+  | { type: 'notice'; message: string }
+  | { type: 'error'; code: string; message: string; recoverable: boolean };

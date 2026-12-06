@@ -74,13 +74,17 @@ Model IDs and free limits change often, so PRIVIA must discover models at runtim
 - Added beyond the plan: notebooks are included in the data export and in Privacy Center purge, and the release smoke test now reads a PDF into a notebook and checks the cited answer, which proves pypdf and the notebook package are bundled.
 - Not built (decided 3 Dec): NotebookLM Enterprise import and YouTube transcript scraping. README "Known limitations" says why.
 
-### 3.3 Voice Agent (Phase 3)
+### 3.3 Voice Agent (Phase 3) — built 6 Dec 2026
 
-- `services/speech/privia_speech/session.py`: `VoiceSession` state machine (idle, connecting, listening, processing, speaking, interrupted, disconnected, error) with expiry and cleanup.
-- Providers: `LocalVoiceProvider` (faster-whisper + pyttsx3, energy-based voice activity detection, turn-based) and `GeminiLiveProvider`.
-- **Backend-mediated** Live connection: desktop ↔ PRIVIA backend WebSocket (`/api/v1/voice/live`, same token and Origin checks) ↔ Gemini. The key never leaves the backend, so ephemeral tokens are not needed. Gemini `toolCall` messages are turned into the normal agent → ToolRuntime path; anything that needs confirmation pauses the voice turn and shows the same confirmation dialog.
-- Desktop: AudioWorklet capture to 16 kHz PCM, playback queue with barge-in (stop playback when the user speaks), mic tracks stopped on end, error, navigation away or socket close.
-- UI: **Voice Agent** screen with waveform, state, live transcript, mute, end, provider/voice/language pickers and a local/cloud badge.
+As built (differences from the first draft in italics):
+
+- *`apps/api/privia_api/voice_agent.py`*: `VoiceSession` with the state machine (idle, connecting, listening, processing, speaking, interrupted, disconnected, error); `LocalVoiceSession` and `GeminiVoiceSession`. *They live in `apps/api` rather than `services/speech` because both need the container (agent, ToolRuntime, confirmations, audit).* `services/speech` gained the pieces that do not: `streaming.py` (`TurnDetector`, energy-based, with pre-roll) and `live.py` (Gemini Live protocol client, model listing, close-reason mapping).
+- **Backend-mediated** Live connection: desktop ↔ `WS /api/v1/voice/live` (Host, Origin and token checked before accept; token as a subprotocol) ↔ Gemini. The key never leaves the backend, so ephemeral tokens are not needed.
+- Gemini `toolCall` → `ToolRuntime.execute` directly *(not through the planner: the model already chose the call; ToolRuntime is the gate)*. A call that needs confirmation is stored, shown with the same dialog, and Gemini is told it is waiting; the window's `confirm` goes through the same `resolve_confirmation` as chat. *Tools are off for Gemini by default (their output goes to Google); `system.privacy` is never offered.* On-device mode uses the normal `Agent.run`, so it inherits routing, tools and confirmations unchanged.
+- Desktop: AudioWorklet capture to 16 kHz PCM (served from the bundle, CSP unchanged apart from `ws://` loopback), playback queue with barge-in, mic tracks stopped on end, error, navigation away or socket close. *macOS microphone entitlement and usage string added.*
+- UI: **Voice** screen with an animated orb, state, live transcript, mute, stop talking, end, typed input, engine switch, Gemini readiness checklist, model and voice pickers, tools toggle, free-tier notice.
+- *Desktop installers do not bundle Whisper, so on-device voice there reports itself unavailable and the screen offers Gemini Live.*
+- Tests: 53 new Python tests (protocol parsing and client, schema conversion, turn detection, the WebSocket end to end against a fake Gemini and against a real local WebSocket server, confirmations, cloud revocation, quota, one-session rule) and 9 UI tests. CI never contacts Google.
 
 ## 4. Milestones
 

@@ -33,6 +33,9 @@ dependencies = [
   "cryptography>=42.0",
   # PDF text extraction for Notebook sources. Pure Python, BSD licence.
   "pypdf>=6.1,<8.0",
+  # WebSocket client for the voice agent's Gemini Live connection (the server
+  # side already comes with uvicorn[standard]).
+  "websockets>=15.0,<18.0",
   # The standard-library audioop module was removed in Python 3.13 (PEP 594).
   # audioop-lts is the maintained drop-in replacement with the same API.
   "audioop-lts>=0.2.1; python_version >= '3.13'",

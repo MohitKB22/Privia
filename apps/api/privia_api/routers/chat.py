@@ -12,10 +12,10 @@ from fastapi.responses import StreamingResponse
 
 from privia_shared.agent import ChatRequest, ChatResponse
 from privia_shared.enums import Intent, MessageRole, ProcessingLocation, RunStatus
-from privia_shared.errors import ConflictError, NotFoundError, TtsUnavailableError
-from privia_shared.ids import utcnow
+from privia_shared.errors import TtsUnavailableError
 from privia_shared.tools import ToolResult
 
+from ..confirmations import resolve_confirmation
 from ..container import build_tool_context
 from ..deps import ContainerDep, RequestIdDep
 
@@ -30,40 +30,10 @@ def _record_rejection(container: ContainerDep, session_id: str) -> None:
 
 
 def _resolve_confirmation(container: ContainerDep, body: ChatRequest, session_id: str) -> set[str]:
-    """Turn a confirmation decision into the approved-id set for this turn.
-
-    The stored record is the authority: it must exist, belong to this session,
-    be unresolved, and not have expired. A client cannot approve an action by
-    inventing an id.
-    """
+    """Turn a confirmation decision into the approved-id set for this turn."""
     if not body.confirmation_id:
         return set()
-    record = container.repositories.confirmations.get(body.confirmation_id)
-    if record is None:
-        raise NotFoundError(
-            "That confirmation is no longer available. Ask again and I will show you a "
-            "fresh preview.",
-            details={"confirmation_id": body.confirmation_id},
-        )
-    if record.get("session_id") != session_id:
-        raise NotFoundError("That confirmation belongs to a different conversation.")
-    if record.get("resolved"):
-        raise ConflictError("That confirmation was already answered.")
-    expires_at = str(record.get("expires_at") or "")
-    if expires_at and expires_at < utcnow().isoformat():
-        container.repositories.confirmations.resolve(body.confirmation_id, False)
-        raise ConflictError(
-            "That confirmation expired. Ask again and I will show you a fresh preview."
-        )
-    approved = bool(body.confirm)
-    container.repositories.confirmations.resolve(body.confirmation_id, approved)
-    container.audit.record(
-        "confirmation.approved" if approved else "confirmation.rejected",
-        session_id=session_id,
-        tool_name=record.get("tool_name"),
-        target=str(record.get("payload", {}).get("target") or ""),
-        outcome="success" if approved else "denied",
-    )
+    approved = resolve_confirmation(container, body.confirmation_id, bool(body.confirm), session_id)
     return {body.confirmation_id} if approved else set()
 
 

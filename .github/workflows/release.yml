@@ -157,6 +157,9 @@ jobs:
           app="apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/PRIVIA.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign --display --verbose=2 --entitlements - "$app/Contents/MacOS/privia-backend"
+          # Without both of these macOS refuses the microphone (voice agent).
+          plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist"
+          codesign --display --entitlements - "$app" | grep -q audio-input
           python packaging/backend/smoke_test.py "$app/Contents/MacOS/privia-backend"
 
       - name: Collect installers

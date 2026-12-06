@@ -11,7 +11,9 @@ Checks, in a throwaway data directory:
 4. it refuses a foreign ``Host`` header (DNS-rebinding protection),
 5. a Notebook can read a PDF and answer from it with a citation (pypdf and the
    notebook package were bundled),
-6. it exits on its own once its stdin closes, as it does when the shell quits.
+6. the voice agent's WebSocket opens with the token and refuses without it
+   (uvicorn's WebSocket support and the voice packages were bundled),
+7. it exits on its own once its stdin closes, as it does when the shell quits.
 
 Exit code 0 means every check passed.
 """
@@ -124,6 +126,39 @@ def notebook_check(port: int, token: str) -> str | None:
     return None
 
 
+def voice_check(port: int, token: str) -> str | None:
+    """Open the voice socket the way the window does. None means it worked."""
+    from websockets.exceptions import InvalidStatus
+    from websockets.sync.client import connect
+
+    url = f"ws://127.0.0.1:{port}/api/v1/voice/live"
+    try:
+        with connect(url, subprotocols=["privia.v1"], proxy=None, open_timeout=10):
+            return "voice socket opened without the token"
+    except InvalidStatus as exc:
+        if exc.response.status_code != 403:
+            return f"voice socket without token -> HTTP {exc.response.status_code}"
+    with connect(
+        url,
+        subprotocols=["privia.v1", f"privia-token.{token}"],
+        origin="tauri://localhost",
+        proxy=None,
+        open_timeout=10,
+    ) as ws:
+        if ws.subprotocol != "privia.v1":
+            return f"voice socket selected {ws.subprotocol!r}"
+        # Speech recognition is disabled here, so the on-device engine must say so.
+        ws.send(json.dumps({"type": "start", "mode": "local"}))
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            event = json.loads(ws.recv(timeout=15))
+            if event.get("type") == "error":
+                if event.get("code") == "STT_UNAVAILABLE":
+                    return None
+                return f"voice session error {event.get('code')}: {event.get('message')}"
+    return "voice session never answered"
+
+
 def main(binary: str) -> int:
     token = secrets.token_hex(32)
     port = free_port()
@@ -181,6 +216,11 @@ def main(binary: str) -> int:
                 problem = notebook_check(port, token)
                 if problem is None:
                     print("ok   notebook read a PDF and answered with a citation")
+                else:
+                    failures.append(problem)
+                problem = voice_check(port, token)
+                if problem is None:
+                    print("ok   voice socket: token required, session answered")
                 else:
                     failures.append(problem)
         finally:

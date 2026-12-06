@@ -108,3 +108,21 @@ export async function openExternal(url: string): Promise<void> {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 }
+
+/**
+ * Open the voice agent's WebSocket.
+ *
+ * A WebSocket cannot carry an Authorization header, so the per-launch token is
+ * offered as a second subprotocol. The backend only ever selects `privia.v1`,
+ * so the token is not echoed back.
+ */
+export async function openVoiceSocket(): Promise<WebSocket> {
+  const connection = await getConnection();
+  const base = connection.base || window.location.origin;
+  const url = `${base.replace(/^http/, 'ws')}/api/v1/voice/live`;
+  const protocols = ['privia.v1'];
+  if (connection.token) protocols.push(`privia-token.${connection.token}`);
+  const socket = new WebSocket(url, protocols);
+  socket.binaryType = 'arraybuffer';
+  return socket;
+}

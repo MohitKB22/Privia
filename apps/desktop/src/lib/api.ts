@@ -28,6 +28,8 @@ import type {
   PendingApproval,
   Note,
   Preferences,
+  VoiceAgentStatus,
+  VoicePreferences,
   PrivacyState,
   ProviderModel,
   ProviderTest,
@@ -415,6 +417,11 @@ export const api = {
   deleteSecret: (key: string) => del<{ deleted: string }>(`/api/v1/integrations/secrets/${key}`),
 
   voiceStatus: () => get<Record<string, unknown>>('/api/v1/voice/status'),
+  voiceAgent: () => get<VoiceAgentStatus>('/api/v1/voice/agent'),
+  updateVoiceAgent: (patch: Partial<VoicePreferences>) =>
+    put<VoiceAgentStatus>('/api/v1/voice/agent', patch),
+  voiceAgentModels: () =>
+    get<{ models: string[]; free_tier_models: string[] }>('/api/v1/voice/agent/models'),
   synthesize: (text: string) =>
     post<{ audio_base64: string; format: string }>('/api/v1/voice/synthesize', { text }),
   transcribe: async (blob: Blob) => {

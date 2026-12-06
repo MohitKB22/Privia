@@ -29,6 +29,11 @@ const SCREENS: { screen: Screen; icon: IconName; keywords: string }[] = [
     keywords: 'notebook sources pdf docx research cite citations study guide quiz flashcards',
   },
   {
+    screen: 'voice',
+    icon: 'mic',
+    keywords: 'voice talk speak jarvis conversation microphone gemini live assistant hands free',
+  },
+  {
     screen: 'models',
     icon: 'cpu',
     keywords: 'model hub gemini groq openrouter openai anthropic ollama api key cloud routing',

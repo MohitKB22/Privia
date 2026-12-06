@@ -214,7 +214,34 @@ the input level; hold the button while speaking.
 safely rather than guessing a sample rate and producing plausible nonsense.
 
 **Microphone permission denied** — grant it in your OS settings. Typing keeps
-working regardless.
+working regardless. On macOS: System Settings → Privacy & Security →
+Microphone → PRIVIA.
+
+### Voice screen (live conversation)
+
+**"On-device speech recognition is missing"** — the desktop installers do not
+include Whisper yet. Use Gemini Live, or run PRIVIA from source with
+`pip install 'privia[speech]'`.
+
+**"Gemini Live needs cloud permission"** — the Voice screen lists what is
+missing: a Gemini key in AI Model Hub with Gemini chosen as the cloud model,
+cloud processing on, and `cloud:inference` allowed in the Privacy Center.
+
+**"Google did not accept the key"** — create a new key at
+aistudio.google.com/apikey and save it in AI Model Hub.
+
+**"Gemini Live's limit is reached"** — the free tier has daily limits. Wait for
+Google's reset, or use on-device voice.
+
+**"This Gemini model does not support live voice"** — pick another model in
+Voice → Session settings; the refresh button asks Google which live models your
+key can use.
+
+**PRIVIA keeps interrupting itself** — its own voice is reaching the
+microphone. Use headphones, or lower the speaker volume.
+
+**"A voice session is already running in another window"** — end the other
+session first; only one runs at a time.
 
 ---
 

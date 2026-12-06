@@ -301,6 +301,15 @@ class ProviderRegistry:
         d = descriptor(provider_id)
         return self._stored_key(d) or str(getattr(self.settings, d.env_key_setting, "") or "")
 
+    def backend_key(self, provider_id: str) -> str:
+        """The key itself, for a backend component that calls the provider directly.
+
+        Only the voice agent's Gemini Live connection uses this; it runs in the
+        backend, so the key never reaches the desktop window. No API route
+        returns what this returns.
+        """
+        return self._api_key(provider_id)
+
     def set_key(self, provider_id: str, api_key: str) -> str:
         """Store a key in the secret store. Returns the backend name, never the key."""
         d = descriptor(provider_id)

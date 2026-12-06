@@ -50,6 +50,7 @@ export type Screen =
   | 'home'
   | 'workspace'
   | 'notebook'
+  | 'voice'
   | 'models'
   | 'files'
   | 'memory'
@@ -67,6 +68,7 @@ export const SCREEN_TITLES: Record<Screen, string> = {
   home: 'Home',
   workspace: 'AI Workspace',
   notebook: 'Notebook',
+  voice: 'Voice',
   models: 'AI Model Hub',
   files: 'My Files',
   memory: 'Memory',

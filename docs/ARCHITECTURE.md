@@ -82,9 +82,9 @@ independently trustworthy.
 | `packages/notebook` | Notebook: extraction (PDF, DOCX, text, HTML), chunking, hybrid retrieval, grounded answers with verified citations, documents | storage, security, llm, embeddings, integrations |
 | `services/llm` | Provider interface and implementations, provider registry, routing, fallback chain | shared-types, security |
 | `services/embeddings` | Local and Ollama embedders | shared-types |
-| `services/speech` | VAD, STT, TTS | shared-types |
+| `services/speech` | VAD, STT, TTS, streaming turn detection, the Gemini Live protocol client | shared-types, websockets |
 | `services/integrations` | Provider adapters | security, storage |
-| `apps/api` | HTTP surface and the container | everything |
+| `apps/api` | HTTP and WebSocket surface, the container, the voice agent sessions | everything |
 | `apps/desktop` | The client | the API |
 
 ---
@@ -210,6 +210,33 @@ ask ── overview? ── evenly spread passages
 depend on callers. Without a language model, answers and outlines are built from
 quoted sentences instead of templated text. Notebook chat never reaches
 `ToolRuntime`.
+
+## Voice agent
+
+```
+window ── mic → AudioWorklet (16 kHz PCM) ──┐            ┌── speaker ← PCM queue (flush on barge-in)
+                                            ▼            │
+                     WS /api/v1/voice/live (Host, Origin, token checked before accept)
+                                            │
+             ┌──────────── on this device ──┴── Gemini Live ─────────────┐
+   TurnDetector (energy, pre-roll)                       backend-held WebSocket to Google
+   → VAD → Whisper → Agent.run                           (key from SecretStore, cloud
+     (normal routing, tools, confirmations)              permission rechecked every 5 s)
+   → system voice (TTS) → PCM                            audio both ways, transcripts,
+                                                         interruptions, tool calls
+                                                              │
+                                    tool call ─► ToolRuntime.execute (policy, confirmation, audit)
+                                                 └─ needs approval: stored, shown in the window,
+                                                    Gemini told "awaiting confirmation";
+                                                    `confirm` from the window → resolve_confirmation
+                                                    → run with that id → outcome sent to Gemini
+```
+
+`VoiceSession` holds what both engines share: the state machine (`connecting`,
+`listening`, `processing`, `speaking`, `interrupted`, `disconnected`, `error`),
+event and audio framing, transcripts saved to the conversation, and audit of
+session start and end. `resolve_confirmation` is the one function typed chat and
+voice use to decide an approval.
 
 ## Storage
 

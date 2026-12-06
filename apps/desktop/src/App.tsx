@@ -14,6 +14,7 @@ import { Home } from '@/screens/Home';
 import { Workspace } from '@/screens/Workspace';
 import { ModelHub } from '@/screens/ModelHub';
 import { NotebookScreen } from '@/screens/Notebook';
+import { Voice } from '@/screens/Voice';
 import { Activity } from '@/screens/Activity';
 import { Files } from '@/screens/Files';
 import { Notes } from '@/screens/Notes';
@@ -68,6 +69,7 @@ const SCREENS: Record<Screen, () => JSX.Element> = {
   home: Home,
   workspace: Workspace,
   notebook: NotebookScreen,
+  voice: Voice,
   models: ModelHub,
   files: Files,
   memory: Memory,

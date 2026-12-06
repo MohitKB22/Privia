@@ -20,6 +20,8 @@ every byte it keeps.
 | Email | Local mailbox at `~/.privia/mail` | No, until you configure SMTP |
 | Web pages | Fetched only when you ask | The request itself |
 | Cloud model | Disabled | Only when you enable it |
+| Voice, on this device | Whisper and OS voices, locally | No |
+| Voice, Gemini Live | Off; you start each session | Your voice, for the length of the session, once cloud processing and `cloud:inference` are allowed |
 | AI Model Hub "Test key" | Only when you press it | Your API key, to list the provider's models. No conversation |
 
 The only outbound connection PRIVIA makes on its own initiative is fetching a
@@ -103,6 +105,29 @@ PRIVIA shows this on each provider's card before you save a key. In short:
 
 Provider policies change. Read the provider's own terms before sending anything
 private.
+
+### Gemini Live (voice)
+
+Gemini Live is a cloud voice session. It needs the same three things as cloud
+processing, and you start every session yourself; PRIVIA never switches a voice
+conversation to the cloud on its own. While it runs:
+
+- **Sent to Google:** your microphone audio, anything you type into the
+  session, and a short instruction from PRIVIA (its name, the date, the rules
+  below). Not your memories, files, calendar or conversation history.
+- **Tools are off by default.** If you switch on "Let Gemini use PRIVIA's
+  tools", what a tool returns (a file's text, an email, a note) is sent to
+  Google so the model can talk about it. The permissions you granted still
+  decide what a tool can reach, and changes still wait for your approval.
+  Gemini is never offered the privacy switch itself.
+- **Kept on your computer:** the transcript of what was said, saved with your
+  other conversations, and an Activity record of when each session started and
+  ended. PRIVIA's backend holds the connection to Google, so the key never
+  reaches the app window, and no audio is written to disk.
+- **Free tier:** Google may use what you send to improve its products and
+  limits daily use. PRIVIA says so each time a session starts.
+- Turning cloud processing off, or revoking `cloud:inference`, ends a running
+  Gemini Live session within seconds.
 
 ---
 

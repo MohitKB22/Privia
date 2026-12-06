@@ -56,6 +56,9 @@ COLLECT_SUBMODULES = [
     "privia_speech",
     "privia_embeddings",
     "keyring",
+    # uvicorn picks its WebSocket implementation at run time, and the voice
+    # agent's Gemini Live client imports websockets.asyncio lazily.
+    "websockets",
 ]
 COLLECT_DATA = ["privia_storage"]  # the SQL migrations
 # Heavy optional extras that the desktop build does not ship.

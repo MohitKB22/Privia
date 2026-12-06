@@ -63,6 +63,9 @@ const ACTION_TEXT: Record<string, string> = {
   'notebook.deleted': 'Deleted a notebook',
   'security.injection_detected': 'Ignored instructions found in content',
   'security.policy_violation': 'Blocked an action outside your permissions',
+  'voice.session.started': 'Started a voice conversation',
+  'voice.session.ended': 'Ended a voice conversation',
+  'voice.settings.updated': 'Changed voice settings',
 };
 
 const KIND_BY_FAMILY: Record<string, ActivityKind> = {

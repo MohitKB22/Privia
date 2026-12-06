@@ -16,7 +16,8 @@ export default defineConfig({
     // be reachable from the local network.
     host: '127.0.0.1',
     proxy: {
-      '/api': { target: API_TARGET, changeOrigin: false },
+      // ws: the voice agent's live conversation runs over a WebSocket.
+      '/api': { target: API_TARGET, changeOrigin: false, ws: true },
       '/health': { target: API_TARGET, changeOrigin: false },
     },
   },

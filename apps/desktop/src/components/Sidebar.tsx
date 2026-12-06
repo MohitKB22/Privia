@@ -9,6 +9,7 @@ const GROUPS: { screen: Screen; icon: IconName }[][] = [
     { screen: 'home', icon: 'home' },
     { screen: 'workspace', icon: 'chat' },
     { screen: 'notebook', icon: 'notebook' },
+    { screen: 'voice', icon: 'mic' },
   ],
   [
     { screen: 'files', icon: 'files' },

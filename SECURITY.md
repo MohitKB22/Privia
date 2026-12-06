@@ -164,6 +164,34 @@ Notebook sources are written by other people and are treated as hostile data:
   XML is parsed with every DTD and entity handler set to refuse (no entity
   expansion in any encoding), and zip members are size-checked before reading.
 
+### Voice agent
+
+- **One gate for actions.** Whether the on-device engine or Gemini Live hears
+  the request, a tool runs only through ToolRuntime: the same validation,
+  capability checks, confirmations and audit as typed chat.
+- **A model cannot approve.** A Gemini tool call that needs confirmation is
+  stored and shown on screen; Gemini is told only that it is waiting. Approval
+  arrives as a `confirm` message from PRIVIA's window and is checked against the
+  stored record (same conversation, unanswered, unexpired), exactly like chat.
+  The confirmation id is a hash of the session, tool and exact arguments, so an
+  approval cannot be reused for different arguments. Spoken "yes" is not an
+  approval.
+- **Gemini is never offered `system.privacy`,** and is offered no tools at all
+  unless the person switches them on. Tool output that came from outside (web
+  pages, email, file text) reaches Gemini inside the untrusted-data envelope.
+- **The key stays in the backend.** The backend holds the WebSocket to Google
+  and reads the key from the SecretStore; no route returns it, and connection
+  errors are reported without the original exception, which can quote the URL
+  and the key with it.
+- **The socket checks itself.** HTTP middleware does not run for WebSockets, so
+  `/api/v1/voice/live` applies the Host and Origin allow-lists and the token
+  before it accepts. The token travels as a subprotocol and is never echoed.
+  Frames are size-limited, one session runs at a time, and a session ends after
+  an hour.
+- **Cloud permission is rechecked.** Turning cloud processing off, or revoking
+  `cloud:inference`, ends a running Gemini Live session within seconds and
+  refuses any tool call in between.
+
 Note the deliberate asymmetry: `scan_user_input` downgrades escalation patterns,
 because the *owner* of the assistant is allowed to say "turn off cloud AI" or
 "stop asking me to confirm". Injection defences that make the product unusable
@@ -212,8 +240,12 @@ for its owner are not security, they are theatre.
   (the chosen folder still has to be accepted by the backend), `open_external`
   (http and https only), and backend lifecycle commands.
 - The backend exits when its stdin closes, so it never outlives the app.
-- Content Security Policy: scripts from the app bundle only; network access to
-  loopback only; no remote images or fonts (replies never load remote images).
+- Content Security Policy: scripts from the app bundle only (the microphone's
+  audio worklet included); network access, HTTP and WebSocket, to loopback only;
+  no remote images or fonts (replies never load remote images).
+- macOS: the microphone needs the `audio-input` entitlement and a usage string;
+  the system asks the person once, and the microphone is open only while
+  push-to-talk is held or a voice session runs.
 
 ---
 
